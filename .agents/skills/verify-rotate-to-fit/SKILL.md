@@ -8,7 +8,7 @@ Checks every combination of natural display orientation (`portrait`, `landscape`
 
 ## Tool choice
 
-TLA+ with TLC (`tla2tools.jar` `v1.7.4`) was chosen because the bugs span both lifecycle ordering (reading `view.display?.rotation` while detached vs after attach) and exhaustive case checking across all `(natural, rotation, image)` triples against the independent physical-top specification.
+TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because the bugs span both lifecycle ordering (reading `view.display?.rotation` while detached vs after attach) and exhaustive case checking across all `(natural, rotation, image)` triples against the independent physical-top specification.
 
 ## Coverage
 

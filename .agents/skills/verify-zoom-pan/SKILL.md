@@ -8,7 +8,7 @@ Checks every interleaving of double-tap zoom animations, pinch/pan gestures, con
 
 ## Tool choice
 
-TLA+ with TLC (`tla2tools.jar` `v1.7.4`) was chosen because the main risks are concurrent/overlapping coroutine animations, mid-animation gestures, URI switches, and container resizes.
+TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because the main risks are concurrent/overlapping coroutine animations, mid-animation gestures, URI switches, and container resizes.
 
 ## Coverage
 

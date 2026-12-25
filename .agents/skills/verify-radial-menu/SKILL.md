@@ -8,7 +8,7 @@ Checks every interleaving of two-finger press, slop invalidation, long-press ope
 
 ## Tool choice
 
-TLA+ with TLC (`tla2tools.jar` `v1.7.4`) was chosen because the hard bugs here are event-ordering bugs (mid-hold recomposition, `ACTION_CANCEL`, and pointer consumption across passes), not arithmetic bugs.
+TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because the hard bugs here are event-ordering bugs (mid-hold recomposition, `ACTION_CANCEL`, and pointer consumption across passes), not arithmetic bugs.
 
 ## Coverage
 

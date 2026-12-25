@@ -1,11 +1,11 @@
 [versions]
-agp = "9.4.1"
-kotlin = "2.4.21"  # Used for the Compose compiler plugin (AGP 9 has built-in Kotlin support)
-composeBom = "2026.09.00"
+agp = "9.5.3"
+kotlin = "2.5.0"  # Used for the Compose compiler plugin (AGP 9 has built-in Kotlin support)
+composeBom = "2026.12.00"
 junit = "4.13.2"
-robolectric = "4.17"
-activityCompose = "1.13.0"
-coil = "3.6.3"
+robolectric = "4.18.1"
+activityCompose = "1.13.1"
+coil = "3.7.0"
 jxl-coder = "2.6.1"
 
 [libraries]

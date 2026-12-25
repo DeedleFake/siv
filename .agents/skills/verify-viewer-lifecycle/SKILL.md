@@ -8,7 +8,7 @@ Checks every sequence of `ACTION_VIEW` / `ACTION_SEND` / `ACTION_MAIN` intents, 
 
 ## Tool choice
 
-TLA+ with TLC (`tla2tools.jar` `v1.7.4`) was chosen because these bugs are cross-event lifecycle bugs (state outliving a URI switch or getting dropped on Activity recreation).
+TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because these bugs are cross-event lifecycle bugs (state outliving a URI switch or getting dropped on Activity recreation).
 
 ## Coverage
 

@@ -8,7 +8,7 @@ Checks every sequence of single taps, second-finger touches, far/late taps, long
 
 ## Tool choice
 
-TLA+ with TLC (`tla2tools.jar` `v1.7.4`) was chosen because `detectDoubleTap` is a sequential state machine driven by interleaved pointer-down, pointer-up, multi-touch, and timeout events.
+TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because `detectDoubleTap` is a sequential state machine driven by interleaved pointer-down, pointer-up, multi-touch, and timeout events.
 
 ## Coverage
 
