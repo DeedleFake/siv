@@ -1,0 +1,217 @@
+package dev.deedles.simpleimageviewer.ui
+
+import android.net.Uri
+import android.view.Surface.*
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewConfiguration.getLongPressTimeout
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.*
+import dev.deedles.simpleimageviewer.ui.DisplayRotation.*
+import dev.deedles.simpleimageviewer.ui.Orientation.*
+import dev.deedles.simpleimageviewer.ui.Turn.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w1280dp-h1280dp-mdpi")
+class ViewerUiTest {
+    @get:Rule val rule = createComposeRule()
+    private val port = Size(900f, 1600f)
+    private val land = Size(1600f, 900f)
+    private var w by mutableStateOf(1280)
+    private var h by mutableStateOf(800)
+    private var img by mutableStateOf<Size?>(port)
+    private var auto by mutableStateOf(true)
+    private var rot by mutableStateOf(Rotation0)
+    private var uri by mutableStateOf(Uri.EMPTY)
+
+    private fun showViewer() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            Box(Modifier.size(w.dp, h.dp)) {
+                ZoomableAsyncImage(uri, { _, _ -> }, Modifier.rotateToFit(img, auto, rot).fillMaxSize())
+            }
+        }
+        rule.mainClock.advanceTimeBy(1000)
+    }
+
+    private fun node() = rule.onNodeWithContentDescription("Image being viewed").fetchSemanticsNode()
+    private fun bounds() = node().boundsInRoot
+    private fun settle() = rule.mainClock.advanceTimeBy(3000)
+    private fun change(f: () -> Unit) { rule.runOnUiThread { f(); Snapshot.sendApplyNotifications() }; rule.mainClock.advanceTimeBy(100) }
+    private fun assertFilled(rotated: Boolean) {
+        assertEquals(if (rotated) IntSize(h, w) else IntSize(w, h), node().size)
+        val b = bounds()
+        assertEquals(Rect(0f, 0f, w.toFloat(), h.toFloat()), Rect(b.left.toInt().toFloat(), b.top.toInt().toFloat(), b.right.toInt().toFloat(), b.bottom.toInt().toFloat()))
+    }
+    private fun marks() = rule.onNodeWithTag("s").fetchSemanticsNode().boundsInRoot.center to
+        rule.onNodeWithTag("e").fetchSemanticsNode().boundsInRoot.center
+    private fun assertCW(ww: Int, hh: Int) = assertEquals(Offset(ww - 5f, 5f) to Offset(ww - 5f, hh - 5f), marks())
+    private fun assertCCW(ww: Int, hh: Int) = assertEquals(Offset(5f, hh - 5f) to Offset(5f, 5f), marks())
+    private fun taps(pts: List<Offset>) = rule.onRoot().performTouchInput {
+        pts.forEachIndexed { i, p -> if (i > 0) advanceEventTime(100); click(p) }
+    }
+
+    @Test fun rotateToFitDecisionMatrix() {
+        val shaped = listOf(Portrait, Landscape)
+        assertEquals(listOf(Landscape, Portrait, Square), listOf(Orientation.of(1600, 900), Orientation.of(900, 1600), Orientation.of(1000, 1000)))
+        assertEquals(listOf(Landscape, Portrait, Square), listOf(Orientation.of(land), Orientation.of(port), Orientation.of(Size(1000f, 1000f))))
+        for (im in shaped) for (wi in shaped) {
+            assertEquals(im != wi, shouldRotateToFit(im, wi, true))
+            assertFalse(shouldRotateToFit(im, wi, false))
+        }
+        assertEquals(DisplayRotation.entries, listOf(ROTATION_0, ROTATION_90, ROTATION_180, ROTATION_270).map(DisplayRotation::ofSurface))
+        val landTurns = mapOf(Rotation0 to Clockwise, Rotation90 to CounterClockwise, Rotation180 to Clockwise, Rotation270 to Clockwise)
+        val portTurns = mapOf(Rotation0 to CounterClockwise, Rotation90 to CounterClockwise, Rotation180 to Clockwise, Rotation270 to Clockwise)
+        for (r in DisplayRotation.entries) {
+            for (o in Orientation.entries) {
+                assertNull(rotateToFitTurn(o, o, true, r))
+                assertNull(rotateToFitTurn(null, o, true, r))
+                assertFalse(shouldRotateToFit(Square, o, true))
+                assertNull(rotateToFitTurn(Square, o, true, r))
+                assertFalse(shouldRotateToFit(o, Square, true))
+                assertNull(rotateToFitTurn(o, Square, true, r))
+            }
+            assertEquals(Square, naturalOrientation(Square, r))
+            assertNull(rotateToFitTurn(Portrait, Landscape, false, r))
+            assertNull(rotateToFitTurn(Landscape, Portrait, false, r))
+            for (wi in shaped) {
+                val win = if (r == Rotation0 || r == Rotation180) wi else wi.opposite!!
+                assertEquals(wi, naturalOrientation(win, r))
+                assertNotNull(rotateToFitTurn(win.opposite, win, true, r))
+            }
+            val lw = if (r == Rotation0 || r == Rotation180) Landscape else Portrait
+            assertEquals(landTurns[r], rotateToFitTurn(lw.opposite, lw, true, r))
+            val pw = lw.opposite!!
+            assertEquals(portTurns[r], rotateToFitTurn(pw.opposite, pw, true, r))
+        }
+    }
+
+    @Test fun displayRotationTracksLiveChanges() {
+        var seen = Rotation0
+        lateinit var view: View
+        rule.setContent { view = LocalView.current; seen = rememberDisplayRotation() }
+        assertEquals(Rotation0, seen)
+        for ((sr, dr) in listOf(ROTATION_90 to Rotation90, ROTATION_180 to Rotation180, ROTATION_270 to Rotation270)) {
+            rule.runOnUiThread { shadowOf(view.display).setRotation(sr) }
+            rule.waitForIdle()
+            assertEquals(dr, seen)
+        }
+    }
+
+    @Test fun rotateToFitLayoutAndDynamicState() {
+        img = null; showViewer(); assertFilled(false)
+        change { img = port }; assertFilled(true)
+        change { auto = false }; assertFilled(false)
+        change { auto = true }; assertFilled(true)
+        change { w = 800; h = 1280 }; assertFilled(false)
+        change { img = land }; assertFilled(true)
+        change { w = 1280; h = 800 }; assertFilled(false)
+        change { img = Size(1000f, 1000f) }; assertFilled(false)
+        change { w = 800; h = 1280 }; assertFilled(false)
+        change { w = 1000; h = 1000; img = port }; assertFilled(false)
+    }
+
+    @Test fun rotateToFitTurnDirectionsAcrossAllRotations() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            Box(Modifier.size(w.dp, h.dp)) {
+                Box(Modifier.rotateToFit(img, true, rot).fillMaxSize()) {
+                    Box(Modifier.size(10.dp).align(Alignment.TopStart).testTag("s"))
+                    Box(Modifier.size(10.dp).align(Alignment.TopEnd).testTag("e"))
+                }
+            }
+        }
+        change { w = 800; h = 1280; img = land; rot = Rotation0 }; assertCCW(800, 1280)
+        change { rot = Rotation180 }; assertCW(800, 1280)
+        change { rot = Rotation90 }; assertCCW(800, 1280)
+        change { rot = Rotation270 }; assertCW(800, 1280)
+        change { rot = Rotation0 }; assertCCW(800, 1280)
+        change { w = 1280; h = 800; img = port; rot = Rotation0 }; assertCW(1280, 800)
+        change { rot = Rotation180 }; assertCW(1280, 800)
+        change { rot = Rotation90 }; assertCCW(1280, 800)
+        change { rot = Rotation270 }; assertCW(1280, 800)
+        change { img = Size(1000f, 1000f); rot = Rotation0 }
+        assertEquals(Offset(5f, 5f) to Offset(1275f, 5f), marks())
+    }
+
+    @Test fun rotatedDoubleTapAndDragStayInScreenSpace() {
+        showViewer()
+        for (ccw in listOf(false, true)) {
+            if (ccw) change { w = 800; h = 1280; img = land }
+            assertFilled(true)
+            val mid = Offset(w / 2f, h / 2f)
+            val tap = Offset(w - 100f, 100f)
+            taps(listOf(tap, tap)); settle()
+            val exp = tap + (mid - tap) * 3f
+            assertEquals(exp.x, bounds().center.x, 2f)
+            assertEquals(exp.y, bounds().center.y, 2f)
+            assertEquals(3f, bounds().width / w, 0.02f)
+            taps(listOf(mid, mid)); settle()
+            assertEquals(1f, bounds().width / w, 0.02f)
+            taps(listOf(mid, mid)); settle()
+            val before = bounds().center
+            rule.onRoot().performTouchInput { swipe(mid, mid + Offset(100f, -40f), 200) }; settle()
+            val d = bounds().center - before
+            assertTrue("x=${d.x}", d.x in 60f..110f)
+            assertTrue("y=${d.y}", d.y in -50f..-15f)
+            change { uri = Uri.parse("file:///reset-$ccw.png") }
+            assertEquals(1f, bounds().width / w, 0.02f)
+        }
+    }
+
+    @Test fun doubleTapSlopHoldPinchAndClamp() {
+        var slop = 0f
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            slop = ViewConfiguration.get(LocalContext.current).scaledDoubleTapSlop.toFloat()
+            ZoomableAsyncImage(uri, { _, _ -> }, Modifier.fillMaxSize())
+        }
+        val base = bounds().width
+        val far = Offset(40f + slop + 60f, 120f)
+        taps(listOf(Offset(40f, 60f), far))
+        rule.mainClock.advanceTimeBy(100); assertEquals(base, bounds().width, 0.5f)
+        taps(listOf(far + Offset(10f, 10f))); settle(); assertTrue(bounds().width > base * 2f)
+        taps(listOf(Offset(640f, 640f), Offset(640f, 640f))); settle(); assertEquals(base, bounds().width, 1f)
+        rule.onRoot().performTouchInput { click(Offset(100f, 100f)); advanceEventTime(100); down(Offset(100f, 100f)) }
+        rule.mainClock.advanceTimeBy(getLongPressTimeout() * 3L)
+        rule.onRoot().performTouchInput { advanceEventTime(getLongPressTimeout() * 3L); up() }
+        assertEquals(base, bounds().width, 0.5f)
+        rule.onRoot().performTouchInput { pinch(Offset(540f, 640f), Offset(740f, 640f), Offset(240f, 640f), Offset(1040f, 640f)) }
+        settle()
+        assertTrue("${bounds().width} vs $base", bounds().width > base * 1.5f)
+        rule.onRoot().performTouchInput { swipe(Offset(640f, 640f), Offset(5640f, 640f), 100) }; settle()
+        assertTrue("left=${bounds().left}", bounds().left <= 1f)
+    }
+
+    @Test fun radialMenuSlicesCancelAndSlopInvalidation() {
+        val picked = mutableListOf<Int>()
+        val c = Offset(640f, 640f); val gap = Offset(30f, 0f)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { RadialMenu(items = (0..2).map { i -> RadialMenuItem("$i") { picked += i } }) { Box(Modifier.fillMaxSize()) } }
+        for ((dx, dy) in listOf(0f to -100f, 100f to 58f, -100f to 58f, 0f to 0f)) {
+            rule.onRoot().performTouchInput { down(0, c - gap); down(1, c + gap) }
+            rule.mainClock.advanceTimeBy(getLongPressTimeout() + 200L)
+            rule.onRoot().performTouchInput { moveTo(0, c - gap + Offset(dx, dy)); moveTo(1, c + gap + Offset(dx, dy)); up(0); up(1) }
+            rule.mainClock.advanceTimeBy(300)
+        }
+        assertEquals(listOf(0, 1, 2), picked)
+        rule.onRoot().performTouchInput { down(0, c - gap); down(1, c + gap); moveTo(0, c - gap + Offset(80f, 0f)) }
+        rule.mainClock.advanceTimeBy(getLongPressTimeout() + 200L)
+        rule.onRoot().performTouchInput { moveTo(0, c - gap + Offset(0f, -100f)); moveTo(1, c + gap + Offset(0f, -100f)); up(0); up(1) }
+        assertEquals(listOf(0, 1, 2), picked)
+    }
+}
