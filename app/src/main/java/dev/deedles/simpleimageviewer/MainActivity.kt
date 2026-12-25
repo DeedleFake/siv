@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        imageUri = intent.imageUri()
+        imageUri = savedInstanceState?.getParcelable("uri", Uri::class.java) ?: intent.imageUri()
         setContent {
             ImageViewerScreen(imageUri, { imageUri = it }, { w, h ->
                 val d = optimalOrientationRequest(w, h)
@@ -42,10 +42,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putParcelable("uri", imageUri)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        imageUri = intent.imageUri()
+        intent.imageUri()?.let { setIntent(intent); imageUri = it }
     }
 }
 
@@ -72,12 +76,17 @@ internal fun ImageViewerScreen(
     val window = LocalActivity.current?.window
     var bright by rememberSaveable { mutableStateOf(false) }
     var rotate by rememberSaveable { mutableStateOf(true) }
-    var imgSize by remember { mutableStateOf<Size?>(null) }
+    var imgSize by remember(uri) { mutableStateOf<Size?>(null) }
     val displayRot = rememberDisplayRotation()
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { it?.let(onSelect) }
     val open = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
 
-    LaunchedEffect(uri) { if (uri == null) open() }
+    LaunchedEffect(uri) {
+        if (uri == null) {
+            onOrient(0, 0)
+            open()
+        }
+    }
     LaunchedEffect(bright) {
         window?.let { it.attributes = it.attributes.apply { screenBrightness = if (bright) 1f else -1f } }
     }

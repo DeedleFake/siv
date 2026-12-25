@@ -1,15 +1,22 @@
 package dev.deedles.simpleimageviewer.ui
 
+import android.content.Context
+import android.hardware.display.DisplayManager
 import android.net.Uri
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.Surface.*
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewConfiguration.getLongPressTimeout
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.*
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -213,5 +220,119 @@ class ViewerUiTest {
         rule.mainClock.advanceTimeBy(getLongPressTimeout() + 200L)
         rule.onRoot().performTouchInput { moveTo(0, c - gap + Offset(0f, -100f)); moveTo(1, c + gap + Offset(0f, -100f)); up(0); up(1) }
         assertEquals(listOf(0, 1, 2), picked)
+    }
+
+    @Test fun displayRotationIgnoresOtherDisplays() {
+        var seen = Rotation0
+        lateinit var view: View
+        rule.setContent { view = LocalView.current; seen = rememberDisplayRotation() }
+        val mgr = view.context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val global = DisplayManager::class.java.getDeclaredField("mGlobal").apply { isAccessible = true }.get(mgr)
+        val listeners = global.javaClass.getDeclaredField("mDisplayListeners").apply { isAccessible = true }.get(global) as List<*>
+        val dls = listeners.mapNotNull { w ->
+            w?.javaClass?.declaredFields?.firstOrNull { DisplayManager.DisplayListener::class.java.isAssignableFrom(it.type) }
+                ?.apply { isAccessible = true }?.get(w) as? DisplayManager.DisplayListener
+        }
+        dls.forEach(mgr::unregisterDisplayListener)
+        shadowOf(view.display).setRotation(ROTATION_90)
+        rule.runOnUiThread { dls.forEach { it.onDisplayChanged(999) } }
+        rule.waitForIdle()
+        assertEquals(Rotation0, seen)
+        rule.runOnUiThread { dls.forEach { it.onDisplayChanged(view.display.displayId) } }
+        rule.waitForIdle()
+        assertEquals(Rotation90, seen)
+        dls.forEach { mgr.registerDisplayListener(it, null) }
+    }
+
+    @Test fun doubleTapIgnoresMultiTouch() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { ZoomableAsyncImage(uri, { _, _ -> }, Modifier.fillMaxSize()) }
+        val base = bounds().width
+        rule.onRoot().performTouchInput {
+            click(Offset(100f, 100f)); advanceEventTime(100)
+            down(0, Offset(100f, 100f)); down(1, Offset(160f, 100f)); advanceEventTime(40); up(0); up(1)
+        }
+        settle(); assertEquals(1f, bounds().width / base, 0.02f)
+        rule.onRoot().performTouchInput {
+            down(0, Offset(300f, 300f)); down(1, Offset(360f, 300f)); advanceEventTime(40); up(0); up(1)
+            advanceEventTime(100); click(Offset(300f, 300f))
+        }
+        settle(); assertEquals(1f, bounds().width / base, 0.02f)
+    }
+
+    @Test fun animationCancelledOnUriChangeAndResizeClamps() {
+        showViewer()
+        val base = bounds().width
+        taps(listOf(Offset(640f, 400f), Offset(640f, 400f)))
+        rule.mainClock.advanceTimeBy(100)
+        change { uri = Uri.parse("file:///next.png") }; settle()
+        assertEquals(1f, bounds().width / base, 0.02f)
+
+        taps(listOf(Offset(100f, 400f), Offset(100f, 400f))); settle()
+        change { w = 800; h = 1280 }
+        assertTrue("left=${bounds().left}", bounds().left <= 1f)
+        assertTrue("right=${bounds().right}", bounds().right >= 799f)
+    }
+
+    @Test fun animationCancelledByPinch() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { ZoomableAsyncImage(uri, { _, _ -> }, Modifier.fillMaxSize()) }
+        val base = bounds().width
+        taps(listOf(Offset(640f, 640f), Offset(640f, 640f)))
+        rule.mainClock.advanceTimeBy(80)
+        rule.onRoot().performTouchInput { pinch(Offset(440f, 640f), Offset(840f, 640f), Offset(540f, 640f), Offset(740f, 640f)) }
+        val afterPinch = bounds().width / base
+        settle()
+        assertEquals(afterPinch, bounds().width / base, 0.05f)
+    }
+
+    @Test fun radialMenuSurvivesItemsChangeAndConsumesRelease() {
+        var ver by mutableIntStateOf(0)
+        val fired = mutableListOf<String>()
+        val upConsumed = mutableListOf<Boolean>()
+        val c = Offset(640f, 640f); val gap = Offset(30f, 0f)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val items = remember(ver) { (0..2).map { i -> RadialMenuItem("v$ver-$i") { fired += "v$ver-$i" } } }
+            RadialMenu(items = items) {
+                Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                    awaitEachGesture {
+                        while (true) {
+                            val e = awaitPointerEvent(PointerEventPass.Main)
+                            e.changes.filter { !it.pressed }.forEach { upConsumed += it.isConsumed }
+                            if (e.changes.all { !it.pressed }) break
+                        }
+                    }
+                })
+            }
+        }
+        rule.onRoot().performTouchInput { down(0, c - gap); down(1, c + gap) }
+        rule.mainClock.advanceTimeBy(getLongPressTimeout() + 200L)
+        change { ver = 1 }
+        rule.onRoot().performTouchInput { moveTo(0, c - gap + Offset(0f, -100f)); moveTo(1, c + gap + Offset(0f, -100f)); up(0); up(1) }
+        rule.mainClock.advanceTimeBy(300)
+        assertEquals(listOf("v1-0"), fired)
+        assertTrue("upConsumed=$upConsumed", upConsumed.isNotEmpty() && upConsumed.all { it })
+    }
+
+    @Test fun radialMenuActionCancelDoesNotCommit() {
+        val fired = mutableListOf<Int>()
+        lateinit var view: View
+        val c = Offset(640f, 640f); val gap = Offset(30f, 0f)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            view = LocalView.current
+            RadialMenu(items = (0..2).map { i -> RadialMenuItem("$i") { fired += i } }) { Box(Modifier.fillMaxSize()) }
+        }
+        rule.onRoot().performTouchInput { down(0, c - gap); down(1, c + gap) }
+        rule.mainClock.advanceTimeBy(getLongPressTimeout() + 200L)
+        rule.runOnUiThread {
+            val t = SystemClock.uptimeMillis()
+            val ev = MotionEvent.obtain(t, t, MotionEvent.ACTION_CANCEL, 640f, 640f, 0)
+            view.dispatchTouchEvent(ev)
+            ev.recycle()
+        }
+        rule.mainClock.advanceTimeBy(300)
+        assertTrue(fired.isEmpty())
     }
 }

@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo.*
 import android.net.Uri
 import android.view.ViewConfiguration.getLongPressTimeout
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -79,5 +80,42 @@ class MainActivityTest {
         assertEquals(listOf(0 to 0), orients)
         twoFingerMenu(-100f, 58f)
         assertEquals(listOf(0 to 0), orients)
+    }
+
+    @Test fun recreatePreservesPickedUri() {
+        val ctrl = Robolectric.buildActivity(MainActivity::class.java, Intent(ACTION_MAIN)).setup()
+        val f = MainActivity::class.java.getDeclaredField("imageUri\$delegate").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (f.get(ctrl.get()) as androidx.compose.runtime.MutableState<Uri?>).value = Uri.parse("file:///picked.png")
+        ctrl.recreate()
+        @Suppress("UNCHECKED_CAST")
+        assertEquals(Uri.parse("file:///picked.png"), (f.get(ctrl.get()) as androidx.compose.runtime.MutableState<Uri?>).value)
+    }
+
+    @Test fun nullUriResetsOrientation() {
+        var uri by androidx.compose.runtime.mutableStateOf<Uri?>(Uri.EMPTY)
+        val orients = mutableListOf<Pair<Int, Int>>()
+        rule.setContent { ImageViewerScreen(uri, { uri = it }, { w, h -> orients += w to h }) }
+        rule.runOnUiThread { uri = null }
+        rule.waitForIdle()
+        assertEquals(listOf(0 to 0), orients)
+    }
+
+    @Test fun launcherNewIntentPreservesActiveUri() {
+        val f = MainActivity::class.java.getDeclaredField("imageUri\$delegate").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        fun state(a: MainActivity) = f.get(a) as androidx.compose.runtime.MutableState<Uri?>
+
+        val viewUri = Uri.parse("file:///a.png")
+        val viewCtrl = Robolectric.buildActivity(MainActivity::class.java, Intent(ACTION_VIEW, viewUri)).setup()
+        viewCtrl.newIntent(Intent(ACTION_MAIN))
+        assertEquals(viewUri, viewCtrl.get().intent.imageUri())
+        assertEquals(viewUri, state(viewCtrl.get()).value)
+
+        val pickedUri = Uri.parse("file:///picked.png")
+        val mainCtrl = Robolectric.buildActivity(MainActivity::class.java, Intent(ACTION_MAIN)).setup()
+        state(mainCtrl.get()).value = pickedUri
+        mainCtrl.newIntent(Intent(ACTION_MAIN))
+        assertEquals(pickedUri, state(mainCtrl.get()).value)
     }
 }

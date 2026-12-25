@@ -7,6 +7,7 @@ import android.graphics.Path as NPath
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.view.Surface
+import android.view.View
 import android.view.ViewConfiguration
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -28,6 +29,7 @@ import coil3.ImageLoader
 import coil3.compose.*
 import coil3.request.crossfade
 import com.awxkee.jxlcoder.coil.AnimatedJxlDecoder
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.*
 
@@ -72,11 +74,19 @@ fun rememberDisplayRotation(): DisplayRotation {
         val listener = object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(id: Int) {}
             override fun onDisplayRemoved(id: Int) {}
-            override fun onDisplayChanged(id: Int) { rot = cur() }
+            override fun onDisplayChanged(id: Int) { if (view.display?.displayId == id) rot = cur() }
+        }
+        val attach = object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { rot = cur() }
+            override fun onViewDetachedFromWindow(v: View) {}
         }
         mgr.registerDisplayListener(listener, null)
+        view.addOnAttachStateChangeListener(attach)
         rot = cur()
-        onDispose { mgr.unregisterDisplayListener(listener) }
+        onDispose {
+            mgr.unregisterDisplayListener(listener)
+            view.removeOnAttachStateChangeListener(attach)
+        }
     }
     return rot
 }
@@ -101,15 +111,19 @@ fun ZoomableAsyncImage(uri: Uri, onImageSizeDetermined: (Int, Int) -> Unit, modi
     val slop = remember(ctx) { ViewConfiguration.get(ctx).scaledDoubleTapSlop.toFloat() }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    var animJob by remember { mutableStateOf<Job?>(null) }
     val loader = remember {
         ImageLoader.Builder(ctx).crossfade(180).components { add(AnimatedJxlDecoder.Factory()) }.build()
     }
-    LaunchedEffect(uri) { scale = 1f; offset = Offset.Zero }
+    LaunchedEffect(uri) { animJob?.cancel(); animJob = null; scale = 1f; offset = Offset.Zero }
 
     Box(
         modifier
+            .onSizeChanged { offset = offset.clamp(scale, it) }
             .pointerInput(uri) {
                 detectTransformGestures { centroid, pan, zoom, _ ->
+                    animJob?.cancel()
+                    animJob = null
                     val next = (scale * zoom).coerceIn(1f, 8f)
                     val factor = if (scale == 0f) 1f else next / scale
                     val pivot = Offset(size.width / 2f, size.height / 2f) - centroid
@@ -119,11 +133,12 @@ fun ZoomableAsyncImage(uri: Uri, onImageSizeDetermined: (Int, Int) -> Unit, modi
             }
             .pointerInput(uri, slop) {
                 detectDoubleTap(slop) { tap ->
+                    animJob?.cancel()
                     val target = if (scale > 1.15f) 1f else 3f
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val goal = if (target <= 1f) Offset.Zero else ((center - tap) * (target - 1f)).clamp(target, size)
                     val (s0, o0) = scale to offset
-                    scope.launch {
+                    animJob = scope.launch {
                         Animatable(0f).animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow)) {
                             scale = lerp(s0, target, value)
                             offset = lerp(o0, goal, value)
@@ -154,7 +169,7 @@ private suspend fun PointerInputScope.detectDoubleTap(slop: Float, onDoubleTap: 
         val down = awaitFirstDown().also { it.consume() }
         val first = prevDown
         prevDown = null
-        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { awaitSinglePointerUp(down) }
             ?: return@awaitEachGesture
         up.consume()
         val dt = down.uptimeMillis - prevUp
@@ -162,6 +177,18 @@ private suspend fun PointerInputScope.detectDoubleTap(slop: Float, onDoubleTap: 
             dt in viewConfiguration.doubleTapMinTimeMillis..viewConfiguration.doubleTapTimeoutMillis &&
             (down.position - first).getDistanceSquared() < slopSq
         if (isDouble) onDoubleTap(up.position) else { prevDown = down.position; prevUp = up.uptimeMillis }
+    }
+}
+
+private suspend fun AwaitPointerEventScope.awaitSinglePointerUp(down: PointerInputChange): PointerInputChange? {
+    val slopSq = viewConfiguration.touchSlop * viewConfiguration.touchSlop
+    while (true) {
+        val e = awaitPointerEvent(PointerEventPass.Main)
+        if (e.changes.size != 1) return null
+        val c = e.changes[0]
+        if (c.id != down.id || c.isConsumed || c.isOutOfBounds(size, extendedTouchPadding)) return null
+        if ((c.position - down.position).getDistanceSquared() > slopSq) return null
+        if (!c.pressed) return c
     }
 }
 
@@ -178,29 +205,35 @@ data class RadialMenuItem(val label: String, val onSelect: () -> Unit)
 fun RadialMenu(modifier: Modifier = Modifier, items: List<RadialMenuItem>, content: @Composable () -> Unit) {
     var center by remember { mutableStateOf<Offset?>(null) }
     var selected by remember { mutableStateOf<Int?>(null) }
+    val currentItems by rememberUpdatedState(items)
     val haptic = LocalHapticFeedback.current
     val alpha by animateFloatAsState(if (center != null) 1f else 0f, label = "Alpha")
 
     Box(
-        modifier.fillMaxSize().pointerInput(items) {
+        modifier.fillMaxSize().pointerInput(Unit) {
             val cancelPx = 30.dp.toPx()
             awaitEachGesture {
-                center = awaitTwoPointerLongPress().centroid()
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                while (currentEvent.changes.all { it.pressed }) {
-                    val e = awaitPointerEvent(PointerEventPass.Initial)
-                    if (e.changes.any { !it.pressed }) break
-                    val next = sliceAt(e.centroid(), center ?: break, items.size, cancelPx)
-                    if (next != selected) {
-                        selected = next
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                val start = awaitTwoPointerLongPress()
+                if (currentItems.isEmpty()) return@awaitEachGesture
+                try {
+                    center = start.centroid()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    while (currentEvent.changes.all { it.pressed }) {
+                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                        e.changes.forEach { it.consume() }
+                        if (e.changes.any { !it.pressed }) break
+                        val next = sliceAt(e.centroid(), center ?: break, currentItems.size, cancelPx)
+                        if (next != selected) {
+                            selected = next
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                     }
-                    e.changes.forEach { it.consume() }
+                    currentItems.getOrNull(selected ?: -1)?.onSelect()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                } finally {
+                    center = null
+                    selected = null
                 }
-                items.getOrNull(selected ?: -1)?.onSelect()
-                center = null
-                selected = null
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 while (currentEvent.changes.any { it.pressed }) {
                     awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
                 }
