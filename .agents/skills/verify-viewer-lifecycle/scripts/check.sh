@@ -3,12 +3,12 @@ set -euo pipefail
 SKILL_DIR=$(cd "$(dirname "$0")/.." && pwd)
 MODEL=$(basename "$SKILL_DIR/model"/*.tla .tla)
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/siv-tla"
-JAR="${TLA2TOOLS:-$CACHE_DIR/tla2tools-1.7.4.jar}"
-EXPECTED_SHA="936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+JAR="${TLA2TOOLS:-$CACHE_DIR/tla2tools-1.8.0.jar}"
+EXPECTED_SHA="9b36e67cd0e1200c7c9cb7cb33ee3b23ace9df55d15e90a9a939f04a5a771ea1"
 
 if [ ! -f "$JAR" ]; then
   mkdir -p "$CACHE_DIR"
-  curl -fsSL -o "$JAR" "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
+  curl -fsSL -o "$JAR" "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
   echo "$EXPECTED_SHA  $JAR" | sha256sum -c - >/dev/null
 fi
 
