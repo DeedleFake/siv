@@ -1,6 +1,5 @@
 ---- MODULE ViewerLifecycle ----
-\* Post-fix model of MainActivity & ImageViewerScreen (MainActivity.kt),
-\* keeping the intentionally skipped ACTION_MAIN launcher-return finding.
+\* Model of MainActivity & ImageViewerScreen (MainActivity.kt).
 VARIABLES intentUri, activeUri, imgSizeFor, autoRotate, requestedOrient, bright, lostOnRecreate, wipedByMain
 
 vars == <<intentUri, activeUri, imgSizeFor, autoRotate, requestedOrient, bright, lostOnRecreate, wipedByMain>>
@@ -51,17 +50,11 @@ NewIntentView(u) ==
   /\ wipedByMain' = FALSE
   /\ UNCHANGED <<autoRotate, requestedOrient, bright>>
 
-\* Intentionally unfixed UX finding: onNewIntent(ACTION_MAIN) clears activeUri.
-\* Post-fix: LaunchedEffect(uri) resets imgSize and requestedOrient when uri == null.
+\* Post-fix: onNewIntent ignores intents without an image URI (such as ACTION_MAIN),
+\* preserving intentUri, activeUri, imgSizeFor, and requestedOrient.
 NewIntentMain ==
-  /\ activeUri # "none"
-  /\ intentUri' = "none"
-  /\ activeUri' = "none"
-  /\ imgSizeFor' = "none"
-  /\ requestedOrient' = "unspecified"
-  /\ wipedByMain' = TRUE
-  /\ lostOnRecreate' = FALSE
-  /\ UNCHANGED <<autoRotate, bright>>
+  /\ wipedByMain' = FALSE
+  /\ UNCHANGED <<intentUri, activeUri, imgSizeFor, autoRotate, requestedOrient, bright, lostOnRecreate>>
 
 \* Post-fix: onSaveInstanceState saves and restores imageUri across Activity recreation.
 RecreateActivity ==
