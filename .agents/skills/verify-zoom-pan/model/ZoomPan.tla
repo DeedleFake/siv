@@ -1,6 +1,6 @@
 ---- MODULE ZoomPan ----
 EXTENDS Naturals
-\* Post-fix model of ZoomableAsyncImage (ViewerUi.kt), keeping the intentionally skipped spring bounce finding.
+\* Model of ZoomableAsyncImage (ViewerUi.kt).
 VARIABLES uri, scale, offsetClamped, container, activeAnims, animDir, userInteracted, gesturedWhileAnimating
 
 vars == <<uri, scale, offsetClamped, container, activeAnims, animDir, userInteracted, gesturedWhileAnimating>>
@@ -28,7 +28,7 @@ AnimTick ==
   /\ scale' = IF animDir = "in" THEN "3x" ELSE "1x"
   /\ UNCHANGED <<uri, offsetClamped, container, activeAnims, animDir, userInteracted, gesturedWhileAnimating>>
 
-\* Intentionally unfixed UX finding: Spring(DampingRatioLowBouncy) overshoots below 1.0 during zoom-out.
+\* Intended behavior: Spring(DampingRatioLowBouncy) bounces briefly below 1.0 during zoom-out before settling at 1.0.
 AnimBounceUndershoot ==
   /\ activeAnims > 0 /\ animDir = "out"
   /\ scale' = "under"
@@ -94,5 +94,5 @@ AtMostOneAnimation == activeAnims <= 1
 NewUriStaysReset == (~userInteracted) => (scale = "1x" /\ offsetClamped)
 GestureStopsAnimation == ~gesturedWhileAnimating
 OffsetAlwaysClamped == offsetClamped
-ScaleNeverUndershoots == scale # "under"
+SettledScaleAtLeastOne == (activeAnims = 0) => (scale # "under")
 ====

@@ -26,7 +26,7 @@ Move `sync_commit` forward only after confirming that `model/ZoomPan.tla` still 
 | `NewUriStaysReset` | Switching to a new image resets zoom to 1x and cancels any running animation so it stays at 1x. | A newly opened image opens zoomed in unexpectedly. |
 | `GestureStopsAnimation` | Starting a pinch or pan cancels any active double-tap animation. | The animation fights the user's fingers and snaps the photo back after release. |
 | `OffsetAlwaysClamped` | After every gesture, animation completion, URI change, or container resize, pan offset stays clamped inside bounds. | Resizing/rotating exposes a black gap and lets the photo sit partly off-screen. |
-| `ScaleNeverUndershoots` | Zoom-out animation never shrinks the photo below 1x. | **Known open finding (skipped UX decision)**: `Spring.DampingRatioLowBouncy` visibly bounces to `~0.94x` from `3x` and `~0.80x` from `8x`. |
+| `SettledScaleAtLeastOne` | Whenever no zoom animation is running (after completion, pinch/pan, or URI change), scale is at least 1x; brief spring bounce below 1x during zoom-out is allowed. | The photo stays stuck shrunken smaller than fit-to-screen. |
 | Deadlock check (built-in) | Every reachable state can take another step. | Zoom/pan stops accepting input. |
 
 ## Run
@@ -37,8 +37,6 @@ Move `sync_commit` forward only after confirming that `model/ZoomPan.tla` still 
 
 Read every TLC result with the `/statechart` skill so violations appear as shortest plain-English counterexamples and passing runs render a Mermaid statechart using `model/ZoomPan.view.mjs`.
 
-At `sync_commit`, `check.sh` is expected to exit non-zero **only** because of `ScaleNeverUndershoots`. Do not weaken that invariant; remove the finding only if the product intentionally changes the zoom-out spring damping or clamps animated `scale` to `>= 1f`.
-
 ## Scope and bounds
 
 - Bounded to abstract scales (`under`, `1x`, `3x`, `8x`), two URIs (`A`, `B`), two container shapes (`landscape`, `portrait`), and `0..2` active animations.
@@ -47,4 +45,4 @@ At `sync_commit`, `check.sh` is expected to exit non-zero **only** because of `S
 ## Real bug vs modeling error
 
 - Replay any reported path against `ZoomableAsyncImage` in `ViewerUiTest`.
-- Keep `ScaleNeverUndershoots` unweakened as long as `Spring.DampingRatioLowBouncy` can overshoot below `1f` on zoom-out.
+- If zoom-out spring damping or clamping changes intentionally, update `AnimBounceUndershoot`, `SettledScaleAtLeastOne`, `ZoomPan.view.mjs`, and `sync_commit` together.

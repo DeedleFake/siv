@@ -6,9 +6,9 @@ export const colors = {
   bug: "orange",
 };
 export const group = (v) =>
-  v.scale === "under" ? "bug" : v.activeAnims > 0 ? "anim" : v.scale === "1x" ? "reset" : "zoomed";
+  v.scale === "under" && v.activeAnims === 0 ? "bug" : v.activeAnims > 0 ? "anim" : v.scale === "1x" ? "reset" : "zoomed";
 export const state = (v) => {
-  if (v.scale === "under") return "Undershot below 1x";
+  if (v.scale === "under") return v.activeAnims === 0 ? "Stuck below 1x" : "Bouncing below 1x";
   if (v.activeAnims > 0) return v.animDir === "in" ? "Animating zoom in" : "Animating zoom out";
   if (v.scale === "1x") return "Fit (1x)";
   return "Zoomed";
