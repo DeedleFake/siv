@@ -100,4 +100,22 @@ class MainActivityTest {
         rule.waitForIdle()
         assertEquals(listOf(0 to 0), orients)
     }
+
+    @Test fun launcherNewIntentPreservesActiveUri() {
+        val f = MainActivity::class.java.getDeclaredField("imageUri\$delegate").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        fun state(a: MainActivity) = f.get(a) as androidx.compose.runtime.MutableState<Uri?>
+
+        val viewUri = Uri.parse("file:///a.png")
+        val viewCtrl = Robolectric.buildActivity(MainActivity::class.java, Intent(ACTION_VIEW, viewUri)).setup()
+        viewCtrl.newIntent(Intent(ACTION_MAIN))
+        assertEquals(viewUri, viewCtrl.get().intent.imageUri())
+        assertEquals(viewUri, state(viewCtrl.get()).value)
+
+        val pickedUri = Uri.parse("file:///picked.png")
+        val mainCtrl = Robolectric.buildActivity(MainActivity::class.java, Intent(ACTION_MAIN)).setup()
+        state(mainCtrl.get()).value = pickedUri
+        mainCtrl.newIntent(Intent(ACTION_MAIN))
+        assertEquals(pickedUri, state(mainCtrl.get()).value)
+    }
 }

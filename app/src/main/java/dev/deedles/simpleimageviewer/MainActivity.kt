@@ -49,8 +49,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        imageUri = intent.imageUri()
+        intent.imageUri()?.let { setIntent(intent); imageUri = it }
     }
 }
 
