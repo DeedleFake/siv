@@ -34,7 +34,7 @@ drive px "$OUT/03-after-release.png" 330,700 | tee "$OUT/03-after-release.px"
 
 X1=$(red "$OUT/01-before.png" 330,700); X2=$(red "$OUT/02-menu-open.png" 330,700); X3=$(red "$OUT/03-after-release.png" 330,700)
 assert "yellow quadrant is full-bright before the gesture (R=$X1)" '[ "$X1" -ge 250 ]'
-assert "menu dims the quadrant while held (R=$X2, expect ~89)" '[ "$X2" -gt 50 ] && [ "$X2" -lt 140 ]'
+assert "menu dims the quadrant while held (R=$X2, expect ~122 inside highlighted slice)" '[ "$X2" -gt 50 ] && [ "$X2" -lt 140 ]'
 assert "menu is gone after release (R=$X3)" '[ "$X3" -ge 250 ]'
 assert "brightness before is not 1.0 ($BEFORE)" '! echo "$BEFORE" | grep -q "Brightness=1.0$"'
 assert "system applies brightness 1.0 after the toggle ($AFTER)" 'echo "$AFTER" | grep -q "Brightness=1.0$"'

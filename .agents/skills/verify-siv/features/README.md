@@ -18,12 +18,12 @@ This directory is the maintained source for verifying what a user of Simple Imag
 
 ## Proof and skip reporting
 
-- Capture before, during, and after screenshots, plus the `dumpsys` value named by the feature.
+- Capture before, during, and after screenshots, plus any `dumpsys` value named by the feature.
 - Report an unreachable path with the command tried and what the screen showed.
 - A recipe marked "not yet proven" has not run successfully. Do not report it as verified.
 
 ## Features
 
-- [Open an image](./open-image.md) covers the VIEW intent, the empty state, and the picker.
+- [Open an image](./open-image.md) covers `ACTION_VIEW`, `ACTION_SEND`, orientation and rotate-to-fit, `onNewIntent`, the empty state, and the picker.
 - [Radial menu](./radial-menu.md) covers the two-finger menu: open image, brightness, auto-rotate.
 - [Zoom and pan](./zoom-pan.md) covers double-tap, pinch, and drag.
