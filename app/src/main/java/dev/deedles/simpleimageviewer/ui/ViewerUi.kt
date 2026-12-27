@@ -11,9 +11,12 @@ import android.view.View
 import android.view.ViewConfiguration
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
@@ -23,6 +26,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.util.lerp
 import coil3.ImageLoader
@@ -105,59 +110,101 @@ fun Modifier.rotateToFit(imageSize: Size?, enabled: Boolean, displayRotation: Di
     }
 
 @Composable
-fun ZoomableAsyncImage(uri: Uri, onImageSizeDetermined: (Int, Int) -> Unit, modifier: Modifier = Modifier) {
+fun ZoomableAsyncImage(
+    uri: Uri,
+    onImageSizeDetermined: (Int, Int) -> Unit,
+    modifier: Modifier = Modifier,
+    onLoadError: (() -> Unit)? = null,
+    onErrorClick: (() -> Unit)? = null,
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val slop = remember(ctx) { ViewConfiguration.get(ctx).scaledDoubleTapSlop.toFloat() }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    var imageSize by remember(uri) { mutableStateOf<Size?>(null) }
+    var loadError by remember(uri) { mutableStateOf(false) }
     var animJob by remember { mutableStateOf<Job?>(null) }
     val loader = remember {
         ImageLoader.Builder(ctx).crossfade(180).components { add(AnimatedJxlDecoder.Factory()) }.build()
     }
     LaunchedEffect(uri) { animJob?.cancel(); animJob = null; scale = 1f; offset = Offset.Zero }
 
-    Box(
-        modifier
-            .onSizeChanged { offset = offset.clamp(scale, it) }
-            .pointerInput(uri) {
-                detectTransformGestures { centroid, pan, zoom, _ ->
-                    animJob?.cancel()
-                    animJob = null
-                    val next = (scale * zoom).coerceIn(1f, 8f)
-                    val factor = if (scale == 0f) 1f else next / scale
-                    val pivot = Offset(size.width / 2f, size.height / 2f) - centroid
-                    offset = ((offset + pivot) * factor - pivot + pan).clamp(next, size)
-                    scale = next
+    Box(modifier) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .onSizeChanged {
+                    boxSize = it
+                    offset = offset.clamp(scale, it, imageSize)
                 }
-            }
-            .pointerInput(uri, slop) {
-                detectDoubleTap(slop) { tap ->
-                    animJob?.cancel()
-                    val target = if (scale > 1.15f) 1f else 3f
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val goal = if (target <= 1f) Offset.Zero else ((center - tap) * (target - 1f)).clamp(target, size)
-                    val (s0, o0) = scale to offset
-                    animJob = scope.launch {
-                        Animatable(0f).animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow)) {
-                            scale = lerp(s0, target, value)
-                            offset = lerp(o0, goal, value)
+                .pointerInput(uri) {
+                    detectTransformGestures { centroid, pan, zoom, _ ->
+                        animJob?.cancel()
+                        animJob = null
+                        val next = (scale * zoom).coerceIn(1f, 8f)
+                        val factor = if (scale == 0f) 1f else next / scale
+                        val pivot = Offset(size.width / 2f, size.height / 2f) - centroid
+                        offset = ((offset + pivot) * factor - pivot + pan).clamp(next, size, imageSize)
+                        scale = next
+                    }
+                }
+                .pointerInput(uri, slop) {
+                    detectDoubleTap(slop) { tap ->
+                        animJob?.cancel()
+                        val target = if (scale > 1.15f) 1f else 3f
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val goal = if (target <= 1f) Offset.Zero else ((center - tap) * (target - 1f)).clamp(target, size, imageSize)
+                        val (s0, o0) = scale to offset
+                        animJob = scope.launch {
+                            Animatable(0f).animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow)) {
+                                scale = lerp(s0, target, value)
+                                offset = lerp(o0, goal, value)
+                            }
                         }
                     }
                 }
+                .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
+        ) {
+            AsyncImage(
+                model = uri, imageLoader = loader, contentDescription = "Image being viewed",
+                contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                onState = { st ->
+                    when (st) {
+                        is AsyncImagePainter.State.Success -> {
+                            loadError = false
+                            val s = st.painter.intrinsicSize
+                            if (s.width > 0f && s.height > 0f) {
+                                imageSize = s
+                                offset = offset.clamp(scale, boxSize, s)
+                                onImageSizeDetermined(s.width.toInt(), s.height.toInt())
+                            }
+                        }
+                        is AsyncImagePainter.State.Error -> {
+                            imageSize = null
+                            loadError = true
+                            onLoadError?.invoke()
+                        }
+                        else -> {}
+                    }
+                },
+            )
+        }
+        if (loadError) {
+            val errMod = if (onErrorClick != null) Modifier.fillMaxSize().clickable(onClick = onErrorClick) else Modifier.fillMaxSize()
+            Box(errMod, Alignment.Center) {
+                BasicText(
+                    if (onErrorClick != null) {
+                        "Unable to load image\n\nTap to choose another image, or open one from your gallery or file manager."
+                    } else {
+                        "Unable to load image"
+                    },
+                    Modifier.padding(horizontal = 40.dp),
+                    TextStyle(Color.White.copy(0.65f), 16.sp, textAlign = TextAlign.Center, lineHeight = 24.sp),
+                )
             }
-            .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
-    ) {
-        AsyncImage(
-            model = uri, imageLoader = loader, contentDescription = "Image being viewed",
-            contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
-            onState = { st ->
-                if (st is AsyncImagePainter.State.Success) {
-                    val s = st.painter.intrinsicSize
-                    if (s.width > 0f && s.height > 0f) onImageSizeDetermined(s.width.toInt(), s.height.toInt())
-                }
-            },
-        )
+        }
     }
 }
 
@@ -192,10 +239,18 @@ private suspend fun AwaitPointerEventScope.awaitSinglePointerUp(down: PointerInp
     }
 }
 
-private fun Offset.clamp(scale: Float, size: IntSize): Offset {
-    if (scale <= 1f) return Offset.Zero
-    val mx = size.width * (scale - 1f) / 2f
-    val my = size.height * (scale - 1f) / 2f
+internal fun Offset.clamp(scale: Float, size: IntSize, imageSize: Size? = null): Offset {
+    if (scale <= 1f || size.width <= 0 || size.height <= 0) return Offset.Zero
+    val w = size.width.toFloat()
+    val h = size.height.toFloat()
+    val (fitW, fitH) = if (imageSize != null && imageSize.width > 0f && imageSize.height > 0f) {
+        val s = minOf(w / imageSize.width, h / imageSize.height)
+        imageSize.width * s to imageSize.height * s
+    } else {
+        w to h
+    }
+    val mx = ((fitW * scale - w) / 2f).coerceAtLeast(0f)
+    val my = ((fitH * scale - h) / 2f).coerceAtLeast(0f)
     return Offset(x.coerceIn(-mx, mx), y.coerceIn(-my, my))
 }
 

@@ -40,7 +40,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.activity.compose)
     implementation(libs.coil.kt.compose)
-    implementation(libs.coil.kt.network.okhttp)
     implementation(libs.coil.gif)
     implementation(libs.coil.svg)
     implementation(libs.jxl.coder)

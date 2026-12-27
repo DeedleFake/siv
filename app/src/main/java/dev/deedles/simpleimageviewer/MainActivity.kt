@@ -36,6 +36,20 @@ class MainActivity : ComponentActivity() {
                 if (requestedOrientation != d) requestedOrientation = d
             })
         }
+        hideSystemBars()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemBars()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
+    private fun hideSystemBars() {
         window.insetsController?.apply {
             hide(systemBars())
             systemBarsBehavior = BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -77,13 +91,18 @@ internal fun ImageViewerScreen(
     var bright by rememberSaveable { mutableStateOf(false) }
     var rotate by rememberSaveable { mutableStateOf(true) }
     var imgSize by remember(uri) { mutableStateOf<Size?>(null) }
+    var oriented by remember { mutableStateOf(false) }
+    val orient = { w: Int, h: Int ->
+        oriented = w > 0 && h > 0
+        onOrient(w, h)
+    }
     val displayRot = rememberDisplayRotation()
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { it?.let(onSelect) }
     val open = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
 
     LaunchedEffect(uri) {
         if (uri == null) {
-            onOrient(0, 0)
+            orient(0, 0)
             open()
         }
     }
@@ -97,7 +116,7 @@ internal fun ImageViewerScreen(
             RadialMenuItem(if (bright) "Brightness: MAX" else "Brightness: AUTO") { bright = !bright },
             RadialMenuItem(if (rotate) "Auto-Rotate: ON" else "Auto-Rotate: OFF") {
                 rotate = !rotate
-                if (!rotate) onOrient(0, 0) else imgSize?.let { onOrient(it.width.toInt(), it.height.toInt()) }
+                if (!rotate) orient(0, 0) else imgSize?.let { orient(it.width.toInt(), it.height.toInt()) }
             },
         )
     }
@@ -105,10 +124,19 @@ internal fun ImageViewerScreen(
     RadialMenu(items = items) {
         Box(modifier.fillMaxSize().background(Color.Black)) {
             if (uri != null) {
-                ZoomableAsyncImage(uri, { w, h ->
-                    imgSize = Size(w.toFloat(), h.toFloat())
-                    if (rotate) onOrient(w, h)
-                }, Modifier.rotateToFit(imgSize, rotate, displayRot).fillMaxSize())
+                ZoomableAsyncImage(
+                    uri = uri,
+                    onImageSizeDetermined = { w, h ->
+                        imgSize = Size(w.toFloat(), h.toFloat())
+                        if (rotate) orient(w, h)
+                    },
+                    modifier = Modifier.rotateToFit(imgSize, rotate, displayRot).fillMaxSize(),
+                    onLoadError = {
+                        imgSize = null
+                        if (oriented) orient(0, 0)
+                    },
+                    onErrorClick = open,
+                )
             } else {
                 Box(Modifier.fillMaxSize().clickable(onClick = open), Alignment.Center) {
                     BasicText(
