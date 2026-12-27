@@ -12,9 +12,9 @@ TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because the bugs span both l
 
 ## Coverage
 
-- `sync_commit`: `507754e760ee139e18edb48222dd1d156dd83a75`
+- `sync_commit`: `bd8ee768acd3a98febec1c99aecea76922d04663`
 - Covered files and symbols:
-  - `app/src/main/java/dev/deedles/simpleimageviewer/ui/ViewerUi.kt`: `Orientation` (lines 36–44), `DisplayRotation` (lines 46–49), `Turn` (line 51), `shouldRotateToFit` (lines 53–54), `naturalOrientation` (lines 56–57), `rotateToFitTurn` (lines 60–65), `rememberDisplayRotation` (lines 68–92), `Modifier.rotateToFit` (lines 94–105).
+  - `app/src/main/java/dev/deedles/simpleimageviewer/ui/ViewerUi.kt`: `Orientation` (lines 41–49), `DisplayRotation` (lines 51–54), `Turn` (line 56), `shouldRotateToFit` (lines 58–59), `naturalOrientation` (lines 61–62), `rotateToFitTurn` (lines 65–70), `rememberDisplayRotation` (lines 73–97), `Modifier.rotateToFit` (lines 99–110).
 
 Move `sync_commit` forward only after confirming that `model/RotateToFit.tla` still describes the code at the new commit (see `/maintain-formal-verification-skill`).
 
