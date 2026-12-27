@@ -29,7 +29,6 @@ androidx-activity-compose = { group = "androidx.activity", name = "activity-comp
 
 # Coil 3 for image loading
 coil-kt-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
-coil-kt-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
