@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Build the debug APK, boot the verification emulator from an empty AVD if needed, install, and seed.
-# Prints "READY <serial>" on success. Slow without KVM: expect 10+ minutes for the first boot.
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
 mkdir -p "$SIV_STATE" "$ANDROID_AVD_HOME"
@@ -44,8 +42,7 @@ log "booted"
 
 adbs root >/dev/null 2>&1 || true
 adbs wait-for-device
-# Root is required for touch injection. It is only available on userdebug images such as this one.
-[ "$(ashell id -u | tr -d '\r')" = 0 ] || { echo "launch: adbd is not root; touch injection will fail" >&2; exit 1; }
+[ "$(ashell id -u | tr -d '\r')" = 0 ] || { echo "launch: adbd is not root (requires a userdebug image); touch injection will fail" >&2; exit 1; }
 
 if [ "$(ashell pm list packages "$SIV_PKG" | tr -d '\r')" != "package:$SIV_PKG" ] ||
    [ "$(ashell sha256sum "$(ashell pm path "$SIV_PKG" | tr -d '\r' | cut -d: -f2)" | cut -d' ' -f1)" != "$(sha256sum "$SIV_APK" | cut -d' ' -f1)" ]; then

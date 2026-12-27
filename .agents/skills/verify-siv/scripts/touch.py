@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""Emit a device shell script that injects multi-touch gestures into the emulator's touch device.
-
-Usage: touch.py <W> <H> hold2 <cx> <cy> <dx> <dy> <hold_ms> <post_ms>
-       touch.py <W> <H> dtap <x> <y>
-       touch.py <W> <H> pinch <cx> <cy> <from_px> <to_px>
-W and H are the portrait pixel size from `wm size`. The second tap of dtap is 1px right of the first, because the kernel drops repeated identical coordinates. Two-finger gestures use fingers 60px apart
-horizontally. Pipe the output to `adb shell sh` as root (/dev/input needs it).
-Each frame is one write() of raw input_event structs, so timing is not set by process spawns.
-Only valid while the display is in rotation 0.
-"""
 import struct
 import sys
 
@@ -26,6 +16,7 @@ class Gesture:
         return round(x * 32767 / (self.w - 1)), round(y * 32767 / (self.h - 1))
 
     def frame(self, events):
+        # One write() per frame so timing is not set by process spawns.
         data = b""
         for kind, code, value in events + [(EV_SYN, 0, 0)]:
             data += struct.pack("<qqHHi", 0, 0, kind, code, value)
@@ -62,6 +53,7 @@ def hold2(g, cx, cy, dx, dy, hold_ms, post_ms, gap=30):
 
 def dtap(g, x, y):
     for i in range(2):
+        # Offset by 1px: the kernel drops repeated identical coordinates.
         g.frame(g.down(0, 100 + i, x + i, y))
         g.sleep(50)
         g.frame(g.up(0))
@@ -77,8 +69,20 @@ def pinch(g, cx, cy, start, end):
     g.frame(g.up(0) + g.up(1))
 
 
+GESTURES = {"hold2": hold2, "pinch": pinch, "dtap": dtap}
+USAGE = (
+    "usage: touch.py <W> <H> hold2 <cx> <cy> <dx> <dy> <hold_ms> <post_ms>\n"
+    "       touch.py <W> <H> dtap <x> <y>\n"
+    "       touch.py <W> <H> pinch <cx> <cy> <from_px> <to_px>"
+)
+
 if __name__ == "__main__":
+    if len(sys.argv) < 4 or sys.argv[3] not in GESTURES:
+        sys.exit(USAGE)
     w, h, kind, *a = sys.argv[1:]
     g = Gesture(int(w), int(h))
-    {"hold2": hold2, "pinch": pinch, "dtap": dtap}[kind](g, *[float(v) for v in a])
+    try:
+        GESTURES[kind](g, *[float(v) for v in a])
+    except TypeError:
+        sys.exit(USAGE)
     print("\n".join(g.lines))

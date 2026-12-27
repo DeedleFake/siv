@@ -1,6 +1,6 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.5.0"  # Used for the Compose compiler plugin (AGP 9 has built-in Kotlin support)
+kotlin = "2.5.0"
 composeBom = "2026.12.00"
 junit = "4.13.2"
 robolectric = "4.18.1"
@@ -16,7 +16,6 @@ jxl-coder-coil = { group = "io.github.awxkee", name = "jxl-coder-coil", version.
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 
-# Compose
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
@@ -24,13 +23,10 @@ androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graph
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 
-# Activity for Compose
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 
-# Coil 3 for image loading
 coil-kt-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-# kotlin-android is no longer needed (AGP 9+ has built-in Kotlin support)
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

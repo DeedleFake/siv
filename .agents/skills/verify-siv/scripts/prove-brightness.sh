@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Feature radial-menu / menu-brightness: two-finger hold, slide to "Brightness", release.
-# Asserts the menu is drawn, the system applies brightness 1.0 afterwards, and stopping the app restores it.
-# Evidence goes to $SIV_EVIDENCE/radial-menu/<timestamp>/. Exit 0 only if every assertion holds.
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
 OUT=$SIV_EVIDENCE/radial-menu/$(date +%Y%m%d-%H%M%S)

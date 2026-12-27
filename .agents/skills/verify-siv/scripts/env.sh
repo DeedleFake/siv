@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Sourced by every script in this directory. Defines paths, the adb wrapper, and tool discovery.
 SIV_SCRIPTS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SIV_REPO=$(cd "$SIV_SCRIPTS/../../../.." && pwd)
 SIV_STATE=${SIV_STATE:-/tmp/siv-verify}

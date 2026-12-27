@@ -1,6 +1,5 @@
 ---- MODULE DoubleTap ----
 EXTENDS Naturals
-\* Post-fix model of detectDoubleTap & awaitSinglePointerUp (ViewerUi.kt)
 VARIABLES phase, fingerCount, lastTouchWasMulti, firedBadPos, firedHeld, firedMulti, firedTriple, justFired
 
 vars == <<phase, fingerCount, lastTouchWasMulti, firedBadPos, firedHeld, firedMulti, firedTriple, justFired>>
@@ -22,7 +21,6 @@ SingleDown ==
   /\ justFired' = FALSE
   /\ UNCHANGED <<lastTouchWasMulti, firedBadPos, firedHeld, firedMulti, firedTriple>>
 
-\* Post-fix: awaitSinglePointerUp returns null when e.changes.size != 1, aborting and draining.
 SecondFingerDown ==
   /\ fingerCount = 1 /\ phase \in {"first_down", "second_down"}
   /\ fingerCount' = 2

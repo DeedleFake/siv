@@ -73,7 +73,6 @@ internal fun Intent.imageUri(): Uri? = when (action) {
     else -> null
 }
 
-/** Landscape -> landscape, portrait/square -> portrait, none -> system default. */
 internal fun optimalOrientationRequest(w: Int, h: Int) = when {
     w <= 0 || h <= 0 -> SCREEN_ORIENTATION_UNSPECIFIED
     Orientation.of(w, h) == Orientation.Landscape -> SCREEN_ORIENTATION_SENSOR_LANDSCAPE

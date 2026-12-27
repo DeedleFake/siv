@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Read-only: is the verification emulator ours, booted, and running the APK built from this checkout?
 . "$(dirname "$0")/env.sh" || exit 2
 fail=0
 check() { if eval "$2"; then log "ok   $1"; else log "FAIL $1"; fail=1; fi; }

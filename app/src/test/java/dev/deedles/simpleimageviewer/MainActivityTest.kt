@@ -133,13 +133,11 @@ class MainActivityTest {
         val bars = android.view.WindowInsets.Type.systemBars()
         assertEquals(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE, ic.systemBarsBehavior)
 
-        // Show bars and verify onResume re-applies transient swipe behavior & hides them.
         ic.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_DEFAULT
         ic.show(bars)
         ctrl.pause().resume()
         assertEquals(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE, ic.systemBarsBehavior)
 
-        // Losing focus does not re-apply; regaining focus does.
         ic.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_DEFAULT
         ctrl.get().onWindowFocusChanged(false)
         assertEquals(android.view.WindowInsetsController.BEHAVIOR_DEFAULT, ic.systemBarsBehavior)

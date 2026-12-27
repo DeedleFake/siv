@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Stop the emulator this skill started and remove scratch state. Never touches $SIV_EVIDENCE.
-# Keeps the AVD so the next launch skips creation. --purge also deletes the AVD and all state.
 . "$(dirname "$0")/env.sh" || exit 2
 PIDFILE=$SIV_STATE/emulator.pid
 if [ -f "$PIDFILE" ]; then
@@ -13,7 +11,13 @@ if [ -f "$PIDFILE" ]; then
 else
   log "no pid file: nothing of ours to stop"
 fi
+# Keep the AVD so the next launch skips creation.
 rm -rf "$SIV_STATE/fixtures" "$SIV_STATE/probe.png" "$SIV_STATE/gesture.sh" "$SIV_STATE/emulator.log"
-[ "${1:-}" = --purge ] && rm -rf "$SIV_STATE"
+if [ "${1:-}" = --purge ]; then
+  case "$(realpath -m "$SIV_EVIDENCE")/" in
+    "$(realpath -m "$SIV_STATE")/"*) log "refusing --purge: SIV_EVIDENCE ($SIV_EVIDENCE) is inside SIV_STATE ($SIV_STATE)"; exit 1 ;;
+  esac
+  rm -rf "$SIV_STATE"
+fi
 adb devices | grep -q "^$SIV_SERIAL" && { log "FAIL $SIV_SERIAL still listed"; exit 1; }
 log "cleanup done; evidence kept at $SIV_EVIDENCE"

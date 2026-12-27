@@ -3,16 +3,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Main Frame -->
     <path
+        android:name="frame"
         android:fillColor="#FFFFFF"
         android:pathData="M82,26H26c-2.21,0 -4,1.79 -4,4v52c0,2.21 1.79,4 4,4h56c2.21,0 4,-1.79 4,-4V30C86,27.79 84.21,26 82,26zM82,82H26V30h56V82z" />
-    <!-- Sun -->
     <path
+        android:name="sun"
         android:fillColor="#FFFFFF"
         android:pathData="M37,46c2.76,0 5,-2.24 5,-5s-2.24,-5 -5,-5s-5,2.24 -5,5S34.24,46 37,46z" />
-    <!-- Mountains -->
     <path
+        android:name="mountains"
         android:fillColor="#FFFFFF"
         android:pathData="M30,76l11,-15l9,12l12,-16l17,21H30z" />
 </vector>

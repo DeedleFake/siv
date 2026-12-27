@@ -1,6 +1,5 @@
 ---- MODULE ZoomPan ----
 EXTENDS Naturals
-\* Model of ZoomableAsyncImage (ViewerUi.kt).
 VARIABLES uri, scale, offsetClamped, container, activeAnims, animDir, userInteracted, gesturedWhileAnimating
 
 vars == <<uri, scale, offsetClamped, container, activeAnims, animDir, userInteracted, gesturedWhileAnimating>>
@@ -15,7 +14,6 @@ Init ==
   /\ userInteracted = FALSE
   /\ gesturedWhileAnimating = FALSE
 
-\* Post-fix: animJob?.cancel() ensures at most one animation runs at a time.
 DoubleTap ==
   /\ activeAnims' = 1
   /\ animDir' = IF scale \in {"3x", "8x"} THEN "out" ELSE "in"
@@ -42,7 +40,6 @@ AnimComplete ==
   /\ animDir' = IF activeAnims = 1 THEN "none" ELSE animDir
   /\ UNCHANGED <<uri, container, userInteracted, gesturedWhileAnimating>>
 
-\* Post-fix: detectTransformGestures cancels animJob before mutating scale/offset.
 PinchOrPan ==
   /\ scale' \in {"1x", "3x", "8x"}
   /\ offsetClamped' = TRUE
@@ -52,7 +49,6 @@ PinchOrPan ==
   /\ gesturedWhileAnimating' = FALSE
   /\ UNCHANGED <<uri, container>>
 
-\* Post-fix: LaunchedEffect(uri) cancels animJob before resetting scale/offset.
 UriChanged ==
   /\ uri' = IF uri = "A" THEN "B" ELSE "A"
   /\ scale' = "1x"
@@ -63,7 +59,6 @@ UriChanged ==
   /\ gesturedWhileAnimating' = FALSE
   /\ UNCHANGED <<container>>
 
-\* Post-fix: Modifier.onSizeChanged re-clamps offset to the new container size.
 ContainerResized ==
   /\ container' = IF container = "landscape" THEN "portrait" ELSE "landscape"
   /\ offsetClamped' = TRUE

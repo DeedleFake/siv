@@ -1,6 +1,5 @@
 ---- MODULE RadialMenu ----
 EXTENDS Naturals
-\* Post-fix model of RadialMenu (app/src/main/java/dev/deedles/simpleimageviewer/ui/ViewerUi.kt)
 VARIABLES fingers, phase, menuOpen, selected, itemsEmpty, lastReleaseLeaked, lastCommitted, committedWhenEmpty, cancelled
 
 vars == <<fingers, phase, menuOpen, selected, itemsEmpty, lastReleaseLeaked, lastCommitted, committedWhenEmpty, cancelled>>
@@ -51,7 +50,6 @@ SlideToCenter ==
   /\ selected' = "none"
   /\ UNCHANGED <<fingers, phase, menuOpen, itemsEmpty, lastReleaseLeaked, lastCommitted, committedWhenEmpty, cancelled>>
 
-\* Post-fix: consume all changes in e BEFORE breaking on first non-pressed pointer.
 ReleaseFinger ==
   /\ phase = "open" /\ fingers = 2
   /\ fingers' = 1
@@ -76,12 +74,10 @@ InvalidatedUp ==
   /\ phase' = "idle"
   /\ UNCHANGED <<menuOpen, selected, itemsEmpty, lastReleaseLeaked, lastCommitted, committedWhenEmpty, cancelled>>
 
-\* Post-fix: rememberUpdatedState + pointerInput(Unit) keeps the gesture alive when items changes.
 ItemsChanged ==
   /\ itemsEmpty' = ~itemsEmpty
   /\ UNCHANGED <<fingers, phase, menuOpen, selected, lastReleaseLeaked, lastCommitted, committedWhenEmpty, cancelled>>
 
-\* Post-fix: try/finally clears menuOpen and selected on ACTION_CANCEL / coroutine cancellation.
 SystemCancel ==
   /\ phase \in {"holding", "open"} /\ fingers = 2
   /\ fingers' = 0
