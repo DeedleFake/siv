@@ -12,9 +12,9 @@ TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because the main risks are c
 
 ## Coverage
 
-- `sync_commit`: `bd8ee768acd3a98febec1c99aecea76922d04663`
+- `sync_commit`: `a7af7bd47def811b6493fcb511426996f5691247`
 - Covered files and symbols:
-  - `app/src/main/java/dev/deedles/simpleimageviewer/ui/ViewerUi.kt`: `ZoomableAsyncImage` (lines 113–209), `Offset.clamp` (lines 242–255).
+  - `app/src/main/java/dev/deedles/simpleimageviewer/ui/ViewerUi.kt`: `ZoomableAsyncImage` (lines 113–215), `Offset.clamp` (lines 248–261).
 
 Move `sync_commit` forward only after confirming that `model/ZoomPan.tla` still describes the code at the new commit (see `/maintain-formal-verification-skill`).
 
@@ -41,6 +41,7 @@ Read every TLC result with the `/statechart` skill so violations appear as short
 ## Scope and bounds
 
 - Bounded to abstract scales (`under`, `1x`, `3x`, `8x`), two URIs (`A`, `B`), two container shapes (`landscape`, `portrait`), three image sizes (`none`, `portrait`, `landscape`), `loadError` boolean, and `0..2` active animations.
+- Assumes `onErrorClick` is supplied (as in `MainActivity`), so taps while `loadError` is true hit the clickable error overlay instead of starting a new double-tap animation.
 - Does not verify continuous floating-point pinch-centroid math (`((offset + pivot) * factor - pivot + pan)`), Coil image decoding, or JXL playback.
 
 ## Real bug vs modeling error

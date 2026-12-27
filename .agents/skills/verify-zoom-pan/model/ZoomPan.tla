@@ -17,7 +17,9 @@ Init ==
   /\ userInteracted = FALSE
   /\ gesturedWhileAnimating = FALSE
 
+\* Under MainActivity's error overlay (onErrorClick = open), taps on loadError open the picker instead of zooming.
 DoubleTap ==
+  /\ ~loadError
   /\ activeAnims' = 1
   /\ animDir' = IF scale \in {"3x", "8x"} THEN "out" ELSE "in"
   /\ animGoalStale' = FALSE
@@ -25,10 +27,11 @@ DoubleTap ==
   /\ gesturedWhileAnimating' = FALSE
   /\ UNCHANGED <<uri, scale, offsetClamped, container, imageSize, loadError>>
 
+\* Each animation frame clamps offset against current (boxSize, imageSize).
 AnimTick ==
   /\ activeAnims > 0
   /\ scale' = IF animDir = "in" THEN "3x" ELSE "1x"
-  /\ offsetClamped' = IF animDir = "in" /\ animGoalStale THEN FALSE ELSE TRUE
+  /\ offsetClamped' = TRUE
   /\ UNCHANGED <<uri, container, imageSize, loadError, activeAnims, animDir, animGoalStale, userInteracted, gesturedWhileAnimating>>
 
 \* Intended behavior: Spring(DampingRatioLowBouncy) bounces briefly below 1.0 during zoom-out before settling at 1.0.
@@ -40,7 +43,7 @@ AnimBounceUndershoot ==
 AnimComplete ==
   /\ activeAnims > 0
   /\ scale' = IF animDir = "in" THEN "3x" ELSE "1x"
-  /\ offsetClamped' = IF animDir = "in" /\ animGoalStale THEN FALSE ELSE TRUE
+  /\ offsetClamped' = TRUE
   /\ activeAnims' = activeAnims - 1
   /\ animDir' = IF activeAnims = 1 THEN "none" ELSE animDir
   /\ animGoalStale' = IF activeAnims = 1 THEN FALSE ELSE animGoalStale
@@ -83,11 +86,17 @@ ImageLoaded(sz) ==
   /\ animGoalStale' = IF activeAnims > 0 /\ animDir = "in" THEN TRUE ELSE animGoalStale
   /\ UNCHANGED <<uri, scale, container, activeAnims, animDir, userInteracted, gesturedWhileAnimating>>
 
+\* AsyncImagePainter.State.Error cancels animJob and resets scale/offset.
 ImageLoadError ==
   /\ ~loadError
+  /\ activeAnims' = 0
+  /\ animDir' = "none"
+  /\ animGoalStale' = FALSE
+  /\ scale' = "1x"
+  /\ offsetClamped' = TRUE
   /\ imageSize' = "none"
   /\ loadError' = TRUE
-  /\ UNCHANGED <<uri, scale, offsetClamped, container, activeAnims, animDir, animGoalStale, userInteracted, gesturedWhileAnimating>>
+  /\ UNCHANGED <<uri, container, userInteracted, gesturedWhileAnimating>>
 
 Next ==
   \/ DoubleTap

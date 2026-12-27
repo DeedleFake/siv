@@ -28,7 +28,7 @@ Init ==
   /\ uafOccurred = FALSE
   /\ leakedOnOpen = FALSE
 
-\* JxlNative.nativeOpen() succeeds and returns non-zero Box::into_raw handle (JxlNative.kt:113, lib.rs:882).
+\* JxlNative.nativeOpen() succeeds and returns non-zero Box::into_raw handle (JxlNative.kt:113, lib.rs:890).
 NativeOpenOk ==
   /\ decoderPhase = "init"
   /\ nativeState' = "live"
@@ -36,19 +36,21 @@ NativeOpenOk ==
   /\ decoderPhase' = "native_opened"
   /\ UNCHANGED <<closeCount, lockHolder, cleanerRegistered, sessionReachable, uafOccurred, leakedOnOpen>>
 
-\* JxlNative.nativeOpen() throws before Box::into_raw (lib.rs:869-881).
+\* JxlNative.nativeOpen() throws before Box::into_raw (lib.rs:877-889).
 NativeOpenFail ==
   /\ decoderPhase = "init"
   /\ decoderPhase' = "failed"
   /\ UNCHANGED <<nativeState, closeCount, handleVal, lockHolder, cleanerRegistered, sessionReachable, uafOccurred, leakedOnOpen>>
 
-\* Exception in JxlSession.open() between nativeOpen() and cleaner.register() (JxlNative.kt:115-124 at bd8ee76).
-\* At bd8ee76: no try/catch around metadata mapping / HandleState construction -> native handle leaks!
+\* Exception in JxlSession.open() before cleaner.register() -> catch calls state.run() to free handle immediately (JxlNative.kt:116-130).
 OpenBeforeCleanerFails ==
   /\ decoderPhase = "native_opened"
+  /\ handleVal' = "zero"
+  /\ nativeState' = "freed"
+  /\ closeCount' = closeCount + 1
   /\ decoderPhase' = "failed"
-  /\ leakedOnOpen' = TRUE
-  /\ UNCHANGED <<nativeState, closeCount, handleVal, lockHolder, cleanerRegistered, sessionReachable, uafOccurred>>
+  /\ leakedOnOpen' = FALSE
+  /\ UNCHANGED <<lockHolder, cleanerRegistered, sessionReachable, uafOccurred>>
 
 \* JxlSession constructor registers Cleaner (JxlNative.kt:66).
 RegisterCleaner ==
@@ -58,13 +60,15 @@ RegisterCleaner ==
   /\ decoderPhase' = "cleaner_registered"
   /\ UNCHANGED <<nativeState, closeCount, handleVal, lockHolder, uafOccurred, leakedOnOpen>>
 
-\* ByteBuffer.allocateDirect(meta.frameByteCount) throws OOM in JxlSession constructor (JxlNative.kt:67).
-\* At bd8ee76: relies on GC Cleaner instead of immediate nativeClose.
+\* ByteBuffer.allocateDirect throws OOM in JxlSession constructor -> catch calls state.run() immediately (JxlNative.kt:127-130).
 BufferAllocFails ==
   /\ decoderPhase = "cleaner_registered"
+  /\ handleVal' = "zero"
+  /\ nativeState' = "freed"
+  /\ closeCount' = closeCount + 1
   /\ sessionReachable' = FALSE
   /\ decoderPhase' = "failed"
-  /\ UNCHANGED <<nativeState, closeCount, handleVal, lockHolder, cleanerRegistered, uafOccurred, leakedOnOpen>>
+  /\ UNCHANGED <<lockHolder, cleanerRegistered, uafOccurred, leakedOnOpen>>
 
 \* JxlSession construction succeeds; JxlCoilDecoder enters decode try-block (JxlCoilDecoder.kt:24-26).
 SessionReady ==
@@ -138,10 +142,10 @@ GcCollectSession ==
   /\ UNCHANGED <<nativeState, closeCount, handleVal, lockHolder, cleanerRegistered, decoderPhase, uafOccurred, leakedOnOpen>>
 
 \* Background Cleaner invokes HandleState.run() after session becomes unreachable (JxlNative.kt:98-105).
+\* Notice even if HandleState.run() runs after BufferAllocFails already freed the handle, handleVal = "zero" makes it a safe no-op.
 CleanerRunEnter ==
   /\ cleanerRegistered
   /\ ~sessionReachable
-  /\ handleVal = "nonzero"
   /\ lockHolder = "none"
   /\ lockHolder' = "clean"
   /\ UNCHANGED <<nativeState, closeCount, handleVal, cleanerRegistered, sessionReachable, decoderPhase, uafOccurred, leakedOnOpen>>

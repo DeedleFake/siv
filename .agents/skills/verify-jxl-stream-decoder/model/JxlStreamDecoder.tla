@@ -20,9 +20,7 @@ vars == <<
 StreamKinds == {"still", "animated", "truncated_flushable", "truncated_err", "zero_frame"}
 Pipelines == {"direct", "cms_opaque", "cms_alpha"}
 
-\* Models JxlSession::open() in jxl/src/lib.rs (lines 326-452):
-\* Reads BasicInfo with AlphaMode::Premultiplied, selects Direct or Cms pipeline,
-\* and re-opens with AlphaMode::Unpremultiplied when pipeline is Cms with alpha.
+\* Models JxlSession::open() in jxl/src/lib.rs (lines 326-452).
 Init ==
   /\ streamKind \in StreamKinds
   /\ pipeline \in Pipelines
@@ -34,51 +32,58 @@ Init ==
   /\ rewindsInCall = 0
   /\ usedMidFrameDecoder = FALSE
 
-\* Models entry into JxlSession::decode_next_frame() (lines 501-503):
-\* If self.at_end is true, calls reset_to_start() first.
+\* Models entry into JxlSession::decode_next_frame() (lines 491-506):
+\* Resets if self.at_end, records rewound flag, and marks self.at_end = true across decode until Ok(true).
 BeginDecodeFrame ==
   /\ opState = "idle"
   /\ opState' = "seeking_header"
+  /\ atEnd' = TRUE
   /\ IF atEnd
      THEN /\ decPhase' = "ready"
           /\ frameIdx' = 0
-          /\ atEnd' = FALSE
           /\ rewindsInCall' = 1
      ELSE /\ rewindsInCall' = 0
-          /\ UNCHANGED <<decPhase, frameIdx, atEnd>>
+          /\ UNCHANGED <<decPhase, frameIdx>>
   /\ UNCHANGED <<streamKind, pipeline, alphaMode, usedMidFrameDecoder>>
 
-\* Models the frame-header loop in decode_next_frame() (lines 507-526) at bd8ee76.
-\* Note: at bd8ee76, Event::Complete rewinds unconditionally without a once-per-call guard.
+\* Models the frame-header loop in decode_next_frame() (lines 508-534):
+\* Event::Complete rewinds at most once per call (if rewound, returns Err).
 SeekHeaderStep ==
   /\ opState = "seeking_header"
   /\ IF decPhase = "err_mid_frame"
-     THEN \* Calling decoder.process(..., None, ...) while stuck mid-frame after an earlier error!
-          /\ usedMidFrameDecoder' = TRUE
+     THEN /\ usedMidFrameDecoder' = TRUE
           /\ opState' = "idle"
           /\ UNCHANGED <<decPhase, frameIdx, atEnd, rewindsInCall>>
      ELSE IF streamKind = "zero_frame"
-          THEN \* Event::Complete without any FrameHeader -> reset_to_start() loops!
-               /\ rewindsInCall < 2
-               /\ decPhase' = "ready"
-               /\ frameIdx' = 0
-               /\ atEnd' = FALSE
-               /\ rewindsInCall' = rewindsInCall + 1
-               /\ UNCHANGED <<opState, usedMidFrameDecoder>>
-          ELSE IF decPhase = "eof"
-               THEN /\ rewindsInCall < 2
-                    /\ decPhase' = "ready"
+          THEN IF rewindsInCall >= 1
+               THEN \* Already rewound once -> returns Err("JXL stream contains no decodable frames")
+                    /\ opState' = "idle"
+                    /\ atEnd' = TRUE
+                    /\ rewindsInCall' = 0
+                    /\ UNCHANGED <<decPhase, frameIdx, usedMidFrameDecoder>>
+               ELSE /\ decPhase' = "ready"
                     /\ frameIdx' = 0
-                    /\ atEnd' = FALSE
+                    /\ atEnd' = TRUE
                     /\ rewindsInCall' = rewindsInCall + 1
                     /\ UNCHANGED <<opState, usedMidFrameDecoder>>
+          ELSE IF decPhase = "eof"
+               THEN IF rewindsInCall >= 1
+                    THEN /\ opState' = "idle"
+                         /\ atEnd' = TRUE
+                         /\ rewindsInCall' = 0
+                         /\ UNCHANGED <<decPhase, frameIdx, usedMidFrameDecoder>>
+                    ELSE /\ decPhase' = "ready"
+                         /\ frameIdx' = 0
+                         /\ atEnd' = TRUE
+                         /\ rewindsInCall' = rewindsInCall + 1
+                         /\ UNCHANGED <<opState, usedMidFrameDecoder>>
                ELSE \* Event::FrameHeader reached
                     /\ decPhase' = "await_pixels"
                     /\ opState' = "decoding_pixels"
                     /\ UNCHANGED <<frameIdx, atEnd, rewindsInCall, usedMidFrameDecoder>>
   /\ UNCHANGED <<streamKind, pipeline, alphaMode>>
 
-\* Models decode_frame_into() / decode_cms_f32_frame() + at_end update (lines 540-679) at bd8ee76.
+\* Models decode_frame_into() / decode_cms_f32_frame() + self.at_end = !has_more_frames (lines 548-687).
 DecodePixelsStep ==
   /\ opState = "decoding_pixels"
   /\ decPhase = "await_pixels"
@@ -97,25 +102,19 @@ DecodePixelsStep ==
                     /\ frameIdx' = 2
                     /\ atEnd' = TRUE
           ELSE IF streamKind = "truncated_flushable"
-               THEN \* NeedMoreInput -> flush_pixels returns true -> Ok(false) -> at_end = true
-                    /\ decPhase' = "eof"
+               THEN /\ decPhase' = "eof"
                     /\ frameIdx' = 1
                     /\ atEnd' = TRUE
-               ELSE \* truncated_err: NeedMoreInput -> flush_pixels returns false -> Err(...)
-                    \* At bd8ee76: returns Err leaving self.at_end = FALSE and decoder mid-frame!
+               ELSE \* truncated_err: returns Err leaving self.at_end = TRUE so retry cleanly resets.
                     /\ decPhase' = "err_mid_frame"
-                    /\ UNCHANGED <<frameIdx, atEnd>>
+                    /\ atEnd' = TRUE
+                    /\ UNCHANGED <<frameIdx>>
   /\ UNCHANGED <<streamKind, pipeline, alphaMode, usedMidFrameDecoder>>
-
-Done ==
-  /\ opState = "seeking_header" /\ rewindsInCall = 2
-  /\ UNCHANGED vars
 
 Next ==
   \/ BeginDecodeFrame
   \/ SeekHeaderStep
   \/ DecodePixelsStep
-  \/ Done
 
 Spec == Init /\ [][Next]_vars
 

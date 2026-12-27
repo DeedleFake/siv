@@ -12,7 +12,7 @@ TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because the bugs span both l
 
 ## Coverage
 
-- `sync_commit`: `bd8ee768acd3a98febec1c99aecea76922d04663`
+- `sync_commit`: `a7af7bd47def811b6493fcb511426996f5691247`
 - Covered files and symbols:
   - `app/src/main/java/dev/deedles/simpleimageviewer/ui/ViewerUi.kt`: `Orientation` (lines 41–49), `DisplayRotation` (lines 51–54), `Turn` (line 56), `shouldRotateToFit` (lines 58–59), `naturalOrientation` (lines 61–62), `rotateToFitTurn` (lines 65–70), `rememberDisplayRotation` (lines 73–97), `Modifier.rotateToFit` (lines 99–110).
 

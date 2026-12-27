@@ -31,6 +31,7 @@ export const step = (action) => {
     SetInvisible: "drawable hidden",
     SetVisible: "drawable shown",
     Close: "close drawable",
+    ProducerAcquireSlot: "producer acquires slot",
     ProducerDecode: "producer decodes frame",
     ProducerError: "producer decode fails",
     ProducerPut: "producer enqueues frame",

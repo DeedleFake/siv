@@ -12,7 +12,7 @@ TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because these bugs are cross
 
 ## Coverage
 
-- `sync_commit`: `bd8ee768acd3a98febec1c99aecea76922d04663`
+- `sync_commit`: `a7af7bd47def811b6493fcb511426996f5691247`
 - Covered files and symbols:
   - `app/src/main/java/dev/deedles/simpleimageviewer/MainActivity.kt`: `MainActivity` (lines 26–68), `Intent.imageUri` (lines 70–74), `optimalOrientationRequest` (lines 76–80), `ImageViewerScreen` (lines 83–150).
 

@@ -12,9 +12,9 @@ TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because `JxlSession` is an e
 
 ## Coverage
 
-- `sync_commit`: `bd8ee768acd3a98febec1c99aecea76922d04663`
+- `sync_commit`: `a7af7bd47def811b6493fcb511426996f5691247`
 - Covered files and symbols:
-  - `jxl/src/lib.rs`: `read_basic_info` (lines 114–137), `JxlSession::open` (lines 326–452), `JxlSession::reset_to_start` (lines 462–488), `JxlSession::decode_next_frame` (lines 490–591), `JxlSession::decode_frame_into` (lines 593–621), `JxlSession::decode_cms_f32_frame` (lines 623–679).
+  - `jxl/src/lib.rs`: `read_basic_info` (lines 114–137), `JxlSession::open` (lines 326–452), `JxlSession::reset_to_start` (lines 462–489), `JxlSession::decode_next_frame` (lines 491–599), `JxlSession::decode_frame_into` (lines 601–629), `JxlSession::decode_cms_f32_frame` (lines 631–687).
 
 Move `sync_commit` forward only after confirming that `model/JxlStreamDecoder.tla` still describes the code at the new commit (see `/maintain-formal-verification-skill`).
 

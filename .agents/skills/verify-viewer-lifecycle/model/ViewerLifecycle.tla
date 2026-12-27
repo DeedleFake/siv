@@ -71,9 +71,8 @@ RecreateActivity ==
   /\ lostOnRecreate' = FALSE
   /\ imgSizeFor' = "none"
   /\ loadError' = FALSE
-  /\ oriented' = FALSE
   /\ wipedByMain' = FALSE
-  /\ UNCHANGED <<intentUri, activeUri, autoRotate, requestedOrient, bright>>
+  /\ UNCHANGED <<intentUri, activeUri, oriented, autoRotate, requestedOrient, bright>>
 
 Next ==
   \/ \E u \in {"imgA", "imgB"} : PickImage(u)
