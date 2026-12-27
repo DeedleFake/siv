@@ -13,6 +13,8 @@ import android.os.SystemClock
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Streaming animated JPEG XL [Drawable] backed by a persistent sequential [JxlSession].
@@ -38,12 +40,16 @@ internal class JxlAnimatedDrawable(
     private var shouldRunWhenVisible = false
     private var displayedLoops = 0
 
-    private val producerLock = Any()
+    private val producerLock = ReentrantLock()
+    private val producerIdle = producerLock.newCondition()
+    private var activeProducer = false
     private var pendingFrame: JxlFrame? = null
     private var producedLoops = 0
 
+    @Volatile private var closed = false
     @Volatile private var producerFinished = false
     @Volatile private var producerThread: Thread? = null
+    @Volatile private var activeProducerThread: Thread? = null
 
     private val frameTicker = Runnable { onTick() }
 
@@ -69,7 +75,7 @@ internal class JxlAnimatedDrawable(
         if (session.meta.hasAlpha || paint.alpha < 255) PixelFormat.TRANSLUCENT else PixelFormat.OPAQUE
 
     override fun start() {
-        if (running) return
+        if (running || closed || (producerFinished && queue.isEmpty())) return
         running = true
         shouldRunWhenVisible = true
         val gen = generation.incrementAndGet()
@@ -97,17 +103,20 @@ internal class JxlAnimatedDrawable(
     }
 
     override fun close() {
+        closed = true
         stop()
         queue.clear()
-        synchronized(producerLock) {
+        producerLock.withLock {
             pendingFrame = null
             producerFinished = true
+            producerIdle.signalAll()
         }
+        activeProducerThread?.interrupt()
         session.close()
     }
 
     private fun stopInternal() {
-        if (!running && producerThread == null) return
+        if (!running && producerThread == null && activeProducerThread == null) return
         running = false
         waitingForFrame.set(false)
         generation.incrementAndGet()
@@ -115,52 +124,79 @@ internal class JxlAnimatedDrawable(
         mainHandler.removeCallbacks(frameTicker)
         producerThread?.interrupt()
         producerThread = null
+        activeProducerThread?.interrupt()
     }
 
     private fun startProducer(gen: Long) {
         if (producerFinished) return
         val thread = Thread({
+            val self = Thread.currentThread()
             val numLoops = session.meta.numLoops
-            while (generation.get() == gen && !Thread.currentThread().isInterrupted) {
-                val frame = synchronized(producerLock) {
-                    if (producerFinished || generation.get() != gen) return@Thread
-                    val carry = pendingFrame
-                    if (carry != null) {
-                        pendingFrame = null
-                        carry
-                    } else {
-                        try {
-                            session.decodeNextFrame()
-                        } catch (_: Throwable) {
-                            producerFinished = true
-                            wakeTickerIfWaiting()
-                            return@Thread
+            producerLock.withLock {
+                while (activeProducer && !producerFinished && generation.get() == gen && !self.isInterrupted) {
+                    try {
+                        producerIdle.await()
+                    } catch (_: InterruptedException) {
+                        return@Thread
+                    }
+                }
+                if (producerFinished || generation.get() != gen || self.isInterrupted) {
+                    return@Thread
+                }
+                activeProducer = true
+                activeProducerThread = self
+            }
+            try {
+                while (generation.get() == gen && !self.isInterrupted) {
+                    val frame = producerLock.withLock {
+                        if (producerFinished || generation.get() != gen) return@Thread
+                        val carry = pendingFrame
+                        if (carry != null) {
+                            pendingFrame = null
+                            carry
+                        } else {
+                            try {
+                                session.decodeNextFrame()
+                            } catch (_: Throwable) {
+                                producerFinished = true
+                                wakeTickerIfWaiting()
+                                return@Thread
+                            }
+                        }
+                    }
+                    if (generation.get() != gen) {
+                        producerLock.withLock {
+                            if (!producerFinished && pendingFrame == null) pendingFrame = frame
+                        }
+                        return@Thread
+                    }
+                    try {
+                        queue.put(frame)
+                    } catch (_: InterruptedException) {
+                        producerLock.withLock {
+                            if (!producerFinished && pendingFrame == null) pendingFrame = frame
+                        }
+                        return@Thread
+                    }
+                    wakeTickerIfWaiting()
+                    if (!frame.hasMoreFrames) {
+                        producerLock.withLock {
+                            producedLoops++
+                            if (numLoops > 0 && producedLoops >= numLoops) {
+                                producerFinished = true
+                                wakeTickerIfWaiting()
+                                return@Thread
+                            }
                         }
                     }
                 }
-                if (generation.get() != gen) {
-                    synchronized(producerLock) {
-                        if (!producerFinished && pendingFrame == null) pendingFrame = frame
+            } finally {
+                producerLock.withLock {
+                    activeProducer = false
+                    if (activeProducerThread === self) {
+                        activeProducerThread = null
                     }
-                    return@Thread
-                }
-                try {
-                    queue.put(frame)
-                } catch (_: InterruptedException) {
-                    synchronized(producerLock) {
-                        if (!producerFinished && pendingFrame == null) pendingFrame = frame
-                    }
-                    return@Thread
-                }
-                wakeTickerIfWaiting()
-                if (!frame.hasMoreFrames) {
-                    synchronized(producerLock) {
-                        producedLoops++
-                        if (numLoops > 0 && producedLoops >= numLoops) {
-                            producerFinished = true
-                            return@Thread
-                        }
-                    }
+                    producerIdle.signalAll()
                 }
             }
         }, "JxlFrameDecoder-$gen").apply {
@@ -185,8 +221,8 @@ internal class JxlAnimatedDrawable(
                 stop()
             } else {
                 waitingForFrame.set(true)
-                // Re-check after arming the wake flag to avoid missing a concurrent put().
-                if (queue.isNotEmpty() && waitingForFrame.compareAndSet(true, false)) {
+                // Re-check queue and producerFinished after arming the wake flag to avoid missing a concurrent update.
+                if ((queue.isNotEmpty() || producerFinished) && waitingForFrame.compareAndSet(true, false)) {
                     mainHandler.post(frameTicker)
                 }
             }

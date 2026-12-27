@@ -462,7 +462,7 @@ impl JxlSession {
     fn reset_to_start(&mut self) -> Result<(), String> {
         self.decoder.reset();
         self.pos = 0;
-        self.at_end = false;
+        self.at_end = true;
         let mut slice = self.data.as_slice();
         loop {
             match self
@@ -475,6 +475,7 @@ impl JxlSession {
                     self.decoder
                         .set_pixel_format(self.pixel_format.clone())
                         .map_err(|e| format!("Failed to restore JXL pixel format: {e}"))?;
+                    self.at_end = false;
                     return Ok(());
                 }
                 Event::NeedMoreInput { .. } => {
@@ -498,9 +499,13 @@ impl JxlSession {
         }
         let dst = &mut dst[..expected];
 
+        let mut rewound = false;
         if self.at_end {
             self.reset_to_start()?;
+            rewound = true;
         }
+        // Mark session for reset on any early error return; cleared on successful decode with more frames.
+        self.at_end = true;
 
         // Advance to next visible frame header.
         let mut slice = &self.data[self.pos..];
@@ -515,7 +520,12 @@ impl JxlSession {
                 Event::FrameHeader => break,
                 Event::Complete => {
                     // Reached end of codestream; rewind once and retry if looping.
+                    if rewound {
+                        return Err("JXL stream contains no decodable frames".into());
+                    }
+                    rewound = true;
                     self.reset_to_start()?;
+                    self.at_end = true;
                     slice = &self.data[self.pos..];
                 }
                 Event::NeedMoreInput { .. } => {
@@ -580,9 +590,7 @@ impl JxlSession {
             }
         };
 
-        if !has_more_frames {
-            self.at_end = true;
-        }
+        self.at_end = !has_more_frames;
 
         Ok(FrameMeta {
             duration_ms,
@@ -1091,5 +1099,21 @@ mod tests {
     fn rejects_invalid_data() {
         assert!(JxlSession::open(b"not a jxl file".to_vec()).is_err());
         assert!(JxlSession::open(Vec::new()).is_err());
+    }
+
+    #[test]
+    fn retry_after_truncated_frame_error_marks_at_end_and_recovers_cleanly() {
+        let full = fixture("still_srgb.jxl");
+        // Truncate right after BasicInfo so open() succeeds but decode_next_frame() fails cleanly.
+        let truncated = full[..full.len() - 4].to_vec();
+        let mut s = JxlSession::open(truncated).expect("header should parse");
+        let mut buf = vec![0u8; s.expected_buffer_len()];
+        let first = s.decode_next_frame(&mut buf);
+        assert!(first.is_err(), "expected truncated frame error, got {first:?}");
+        assert!(s.at_end, "error must mark session for reset on retry");
+        // Retrying should rewind cleanly and return an error rather than feeding a broken mid-frame decoder.
+        let second = s.decode_next_frame(&mut buf);
+        assert!(second.is_err(), "expected clean error on retry, got {second:?}");
+        assert!(s.at_end);
     }
 }

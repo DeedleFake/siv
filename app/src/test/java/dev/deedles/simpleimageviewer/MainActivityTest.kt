@@ -144,4 +144,32 @@ class MainActivityTest {
         ctrl.get().onWindowFocusChanged(true)
         assertEquals(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE, ic.systemBarsBehavior)
     }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun recreatePreservesOrientedAndUnlocksOnLoadError() {
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        val tmp = java.io.File.createTempFile("siv-orient-", ".png")
+        val bi = java.awt.image.BufferedImage(16, 8, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        javax.imageio.ImageIO.write(bi, "png", tmp)
+        var currentUri by mutableStateOf<Uri?>(Uri.fromFile(tmp))
+        val orients = mutableListOf<Pair<Int, Int>>()
+
+        try {
+            restoration.setContent {
+                ImageViewerScreen(currentUri, { currentUri = it }, { ow, oh -> orients += ow to oh })
+            }
+            rule.waitUntil(timeoutMillis = 5_000) { orients.any { it.first > 0 && it.second > 0 } }
+            assertEquals(16 to 8, orients.last())
+
+            // Simulate recreation followed by loading a missing image: orientation must unlock to (0, 0).
+            tmp.delete()
+            currentUri = Uri.parse("file:///nonexistent/after-recreate.png")
+            restoration.emulateSavedInstanceStateRestore()
+            rule.waitUntil(timeoutMillis = 5_000) { orients.last() == (0 to 0) }
+            assertEquals(0 to 0, orients.last())
+        } finally {
+            tmp.delete()
+        }
+    }
 }
