@@ -4,12 +4,13 @@ SKILL_DIR=$(cd "$(dirname "$0")/.." && pwd)
 MODEL=$(basename "$SKILL_DIR/model"/*.tla .tla)
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/siv-tla"
 JAR="${TLA2TOOLS:-$CACHE_DIR/tla2tools-1.8.0.jar}"
-EXPECTED_SHA="9b36e67cd0e1200c7c9cb7cb33ee3b23ace9df55d15e90a9a939f04a5a771ea1"
+EXPECTED_SHA="660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8"
 
 if [ ! -f "$JAR" ]; then
   mkdir -p "$CACHE_DIR"
-  curl -fsSL -o "$JAR" "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
-  echo "$EXPECTED_SHA  $JAR" | sha256sum -c - >/dev/null
+  curl -fsSL -o "$JAR.tmp" "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
+  echo "$EXPECTED_SHA  $JAR.tmp" | sha256sum -c - >/dev/null
+  mv "$JAR.tmp" "$JAR"
 fi
 
 TMP=$(mktemp -d)

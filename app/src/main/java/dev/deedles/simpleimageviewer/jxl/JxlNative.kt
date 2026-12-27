@@ -112,16 +112,22 @@ internal class JxlSession private constructor(
             val rawMeta = IntArray(7)
             val handle = JxlNative.nativeOpen(data, rawMeta)
             check(handle != 0L) { "Failed to open JXL decoder" }
-            val meta = JxlImageMeta(
-                width = rawMeta[0],
-                height = rawMeta[1],
-                colorSpace = JxlColorSpace.fromId(rawMeta[2]).toColorSpace(),
-                isF16 = rawMeta[3] != 0,
-                isAnimated = rawMeta[4] != 0,
-                numLoops = rawMeta[5],
-                hasAlpha = rawMeta[6] != 0,
-            )
-            return JxlSession(meta, HandleState(handle))
+            val state = HandleState(handle)
+            return try {
+                val meta = JxlImageMeta(
+                    width = rawMeta[0],
+                    height = rawMeta[1],
+                    colorSpace = JxlColorSpace.fromId(rawMeta[2]).toColorSpace(),
+                    isF16 = rawMeta[3] != 0,
+                    isAnimated = rawMeta[4] != 0,
+                    numLoops = rawMeta[5],
+                    hasAlpha = rawMeta[6] != 0,
+                )
+                JxlSession(meta, state)
+            } catch (t: Throwable) {
+                state.run()
+                throw t
+            }
         }
     }
 }

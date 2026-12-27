@@ -12,10 +12,10 @@ TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because the hard bugs here a
 
 ## Coverage
 
-- `sync_commit`: `da3d9595866aefc790dcec0d44d49bc834610a75`
+- `sync_commit`: `a7af7bd47def811b6493fcb511426996f5691247`
 - Covered files and symbols:
-  - `app/src/main/java/dev/deedles/simpleimageviewer/ui/ViewerUi.kt`: `RadialMenuItem` (line 202), `RadialMenu` (lines 205–247), `awaitTwoPointerLongPress` (lines 290–310), `PointerEvent.centroid` (line 312), `sliceAt` (lines 315–322).
-  - `app/src/main/java/dev/deedles/simpleimageviewer/MainActivity.kt`: `items` passed into `RadialMenu` (lines 94–103).
+  - `app/src/main/java/dev/deedles/simpleimageviewer/ui/ViewerUi.kt`: `RadialMenuItem` (line 263), `RadialMenu` (lines 266–308), `awaitTwoPointerLongPress` (lines 351–371), `PointerEvent.centroid` (lines 373–374), `sliceAt` (lines 376–383).
+  - `app/src/main/java/dev/deedles/simpleimageviewer/MainActivity.kt`: `items` passed into `RadialMenu` (lines 112–121).
 
 Move `sync_commit` forward only after confirming that `model/RadialMenu.tla` still describes the code at the new commit (see `/maintain-formal-verification-skill`).
 

@@ -12,9 +12,9 @@ TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because `detectDoubleTap` is
 
 ## Coverage
 
-- `sync_commit`: `507754e760ee139e18edb48222dd1d156dd83a75`
+- `sync_commit`: `a7af7bd47def811b6493fcb511426996f5691247`
 - Covered files and symbols:
-  - `app/src/main/java/dev/deedles/simpleimageviewer/ui/ViewerUi.kt`: `detectDoubleTap` (lines 164–181), `awaitSinglePointerUp` (lines 183–193).
+  - `app/src/main/java/dev/deedles/simpleimageviewer/ui/ViewerUi.kt`: `detectDoubleTap` (lines 217–234), `awaitSinglePointerUp` (lines 236–246).
 
 Move `sync_commit` forward only after confirming that `model/DoubleTap.tla` still describes the code at the new commit (see `/maintain-formal-verification-skill`).
 

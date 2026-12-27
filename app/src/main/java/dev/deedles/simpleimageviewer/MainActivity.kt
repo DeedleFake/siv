@@ -90,7 +90,7 @@ internal fun ImageViewerScreen(
     var bright by rememberSaveable { mutableStateOf(false) }
     var rotate by rememberSaveable { mutableStateOf(true) }
     var imgSize by remember(uri) { mutableStateOf<Size?>(null) }
-    var oriented by remember { mutableStateOf(false) }
+    var oriented by rememberSaveable { mutableStateOf(false) }
     val orient = { w: Int, h: Int ->
         oriented = w > 0 && h > 0
         onOrient(w, h)

@@ -159,8 +159,10 @@ fun ZoomableAsyncImage(
                         val (s0, o0) = scale to offset
                         animJob = scope.launch {
                             Animatable(0f).animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow)) {
-                                scale = lerp(s0, target, value)
-                                offset = lerp(o0, goal, value)
+                                val nextScale = lerp(s0, target, value)
+                                val curSize = if (boxSize.width > 0 && boxSize.height > 0) boxSize else size
+                                scale = nextScale
+                                offset = lerp(o0, goal, value).clamp(nextScale, curSize, imageSize)
                             }
                         }
                     }
@@ -182,6 +184,10 @@ fun ZoomableAsyncImage(
                             }
                         }
                         is AsyncImagePainter.State.Error -> {
+                            animJob?.cancel()
+                            animJob = null
+                            scale = 1f
+                            offset = Offset.Zero
                             imageSize = null
                             loadError = true
                             onLoadError?.invoke()

@@ -208,4 +208,64 @@ class JxlDecoderTest {
     fun invalidJxlThrowsCleanly() {
         JxlSession.open(byteArrayOf(0xFF.toByte(), 0x0A, 0xDE.toByte(), 0xAD.toByte()))
     }
+
+    @Test fun closedAnimatedDrawableIgnoresStartAndSetVisible() {
+        val result = decodeWithCoil(loadFixture("animated.jxl"))
+        val drawable = (result.image as DrawableImage).drawable as JxlAnimatedDrawable
+        drawable.close()
+        assertFalse(drawable.isRunning)
+        drawable.start()
+        assertFalse(drawable.isRunning)
+        drawable.setVisible(true, true)
+        assertFalse(drawable.isRunning)
+    }
+
+    @Test fun rapidStopStartPreservesAnimatedFrameOrder() {
+        val result = decodeWithCoil(loadFixture("animated.jxl"))
+        val drawable = (result.image as DrawableImage).drawable as JxlAnimatedDrawable
+        try {
+            val mainLooper = shadowOf(RuntimeEnvironment.getApplication().mainLooper)
+            val handler = android.os.Handler(RuntimeEnvironment.getApplication().mainLooper)
+            drawable.callback = object : Drawable.Callback {
+                override fun invalidateDrawable(who: Drawable) {}
+                override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) {
+                    handler.postAtTime(what, `when`)
+                }
+                override fun unscheduleDrawable(who: Drawable, what: Runnable) {
+                    handler.removeCallbacks(what)
+                }
+            }
+            drawable.setBounds(0, 0, 16, 16)
+
+            fun sampleRgba(): List<Int> {
+                val out = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+                drawable.draw(Canvas(out))
+                return rgbaAt(out, 4, 4)
+            }
+
+            val cycle = listOf(
+                listOf(255, 0, 0, 255),
+                listOf(0, 255, 0, 255),
+                listOf(0, 0, 255, 255),
+            )
+            val durations = listOf(110L, 130L, 160L)
+            assertEquals(cycle[0], sampleRgba())
+
+            drawable.start()
+            for (step in 1..6) {
+                // Rapidly toggle visibility / stop+start between frames.
+                drawable.setVisible(false, false)
+                drawable.setVisible(true, false)
+                drawable.stop()
+                drawable.start()
+                Thread.sleep(60)
+                mainLooper.idleFor(Duration.ofMillis(durations[(step - 1) % 3]))
+                assertEquals("step=$step", cycle[step % 3], sampleRgba())
+            }
+            drawable.stop()
+            assertFalse(drawable.isRunning)
+        } finally {
+            drawable.close()
+        }
+    }
 }

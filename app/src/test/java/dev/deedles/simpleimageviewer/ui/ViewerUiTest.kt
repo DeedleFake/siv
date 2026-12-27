@@ -378,4 +378,42 @@ class ViewerUiTest {
         rule.onNodeWithText("Unable to load image", substring = true).assertIsDisplayed().performClick()
         assertEquals(1, clicked)
     }
+
+    @Test fun doubleTapZoomClampsAfterMidAnimationResize() {
+        img = null
+        showViewer()
+        taps(listOf(Offset(100f, 400f), Offset(100f, 400f)))
+        rule.mainClock.advanceTimeBy(80)
+        change { w = 800; h = 1280 }
+        settle()
+        val b = bounds()
+        assertTrue("left=${b.left}", b.left <= 1f)
+        assertTrue("right=${b.right}", b.right >= 799f)
+        assertTrue("top=${b.top}", b.top <= 1f)
+        assertTrue("bottom=${b.bottom}", b.bottom >= 1279f)
+    }
+
+    @Test fun loadErrorCancelsZoomAnimation() {
+        var errored = false
+        var curUri by mutableStateOf(Uri.EMPTY)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            ZoomableAsyncImage(
+                uri = curUri,
+                onImageSizeDetermined = { _, _ -> },
+                modifier = Modifier.fillMaxSize(),
+                onLoadError = { errored = true },
+            )
+        }
+        val base = bounds().width
+        taps(listOf(Offset(640f, 640f), Offset(640f, 640f)))
+        rule.mainClock.advanceTimeBy(80)
+        assertTrue(bounds().width > base * 1.1f)
+        errored = false
+        change { curUri = Uri.parse("file:///nonexistent/missing-zoom.png") }
+        rule.mainClock.autoAdvance = true
+        rule.waitUntil(timeoutMillis = 5_000) { errored }
+        rule.waitForIdle()
+        assertEquals(base, bounds().width, 1f)
+    }
 }
