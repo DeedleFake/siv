@@ -19,5 +19,6 @@ if [ "${1:-}" = --purge ]; then
   esac
   rm -rf "$SIV_STATE"
 fi
+for _ in $(seq 1 5); do adb devices | grep -q "^$SIV_SERIAL" || break; sleep 2; done
 adb devices | grep -q "^$SIV_SERIAL" && { log "FAIL $SIV_SERIAL still listed"; exit 1; }
 log "cleanup done; evidence kept at $SIV_EVIDENCE"
