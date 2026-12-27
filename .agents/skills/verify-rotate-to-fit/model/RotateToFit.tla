@@ -1,6 +1,5 @@
 ---- MODULE RotateToFit ----
 EXTENDS Integers
-\* Post-fix model of RotateToFit (ViewerUi.kt)
 VARIABLES natural, actualRot, viewAttached, trackedRot, image, autoRotate
 
 vars == <<natural, actualRot, viewAttached, trackedRot, image, autoRotate>>
@@ -38,14 +37,12 @@ Init ==
   /\ image \in {"none", "portrait", "landscape", "square"}
   /\ autoRotate = TRUE
 
-\* Post-fix: OnAttachStateChangeListener refreshes trackedRot when attached.
 AttachView ==
   /\ ~viewAttached
   /\ viewAttached' = TRUE
   /\ trackedRot' = actualRot
   /\ UNCHANGED <<natural, actualRot, image, autoRotate>>
 
-\* Post-fix: DisplayListener checks view.display?.displayId == id before updating.
 RotateDisplay(r) ==
   /\ r # actualRot
   /\ actualRot' = r

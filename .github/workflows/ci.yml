@@ -26,8 +26,6 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # Accepts the SDK licenses so Gradle can download the compileSdk
-      # platform (37.2) if the runner image doesn't have it.
       - uses: android-actions/setup-android@v4
         with:
           packages: platforms;android-37.2

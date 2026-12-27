@@ -1,5 +1,4 @@
 ---- MODULE ViewerLifecycle ----
-\* Model of MainActivity & ImageViewerScreen (MainActivity.kt).
 VARIABLES intentUri, activeUri, imgSizeFor, autoRotate, requestedOrient, bright, lostOnRecreate, wipedByMain
 
 vars == <<intentUri, activeUri, imgSizeFor, autoRotate, requestedOrient, bright, lostOnRecreate, wipedByMain>>
@@ -17,7 +16,6 @@ Init ==
   /\ lostOnRecreate = FALSE
   /\ wipedByMain = FALSE
 
-\* Post-fix: remember(uri) resets imgSize synchronously when uri changes.
 PickImage(u) ==
   /\ u \in {"imgA", "imgB"} /\ u # activeUri
   /\ activeUri' = u
@@ -50,13 +48,10 @@ NewIntentView(u) ==
   /\ wipedByMain' = FALSE
   /\ UNCHANGED <<autoRotate, requestedOrient, bright>>
 
-\* Post-fix: onNewIntent ignores intents without an image URI (such as ACTION_MAIN),
-\* preserving intentUri, activeUri, imgSizeFor, and requestedOrient.
 NewIntentMain ==
   /\ wipedByMain' = FALSE
   /\ UNCHANGED <<intentUri, activeUri, imgSizeFor, autoRotate, requestedOrient, bright, lostOnRecreate>>
 
-\* Post-fix: onSaveInstanceState saves and restores imageUri across Activity recreation.
 RecreateActivity ==
   /\ lostOnRecreate' = FALSE
   /\ imgSizeFor' = "none"

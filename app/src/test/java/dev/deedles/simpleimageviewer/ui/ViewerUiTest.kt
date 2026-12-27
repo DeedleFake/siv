@@ -338,31 +338,24 @@ class ViewerUiTest {
 
     @Test fun clampRespectsImageAspectBounds() {
         val portBox = IntSize(540, 1200)
-        // Portrait 900x1600 inside 540x1200 fits at 540x960 (120px top/bottom letterbox).
         assertEquals(Offset.Zero, Offset(100f, 100f).clamp(1f, portBox, port))
-        // At 1.1x: fitW*1.1 = 594 (mx = 27), fitH*1.1 = 1056 <= 1200 (my = 0).
         val at11 = Offset(500f, 500f).clamp(1.1f, portBox, port)
         assertEquals(27f, at11.x, 0.01f)
         assertEquals(0f, at11.y, 0.01f)
-        // At 3x: fitW*3 = 1620 (mx = 540), fitH*3 = 2880 (my = 840, not viewport's 1200).
         val at3 = Offset(5000f, -5000f).clamp(3f, portBox, port)
         assertEquals(540f, at3.x, 0.01f)
         assertEquals(-840f, at3.y, 0.01f)
 
-        // Landscape 1600x900 unrotated inside 540x1200 fits at 540x303.75.
-        // At 3x: fitH*3 = 911.25 <= 1200 (my = 0); at 5x: fitH*5 = 1518.75 (my = 159.375).
         assertEquals(Offset(540f, 0f), Offset(5000f, 5000f).clamp(3f, portBox, land))
         val landAt5 = Offset(-5000f, 5000f).clamp(5f, portBox, land)
         assertEquals(-1080f, landAt5.x, 0.01f)
         assertEquals(159.375f, landAt5.y, 0.01f)
 
-        // Landscape 1600x900 inside 1200x540 (rotated or landscape window) fits at 960x540.
         val landBox = IntSize(1200, 540)
         val rotAt3 = Offset(5000f, 5000f).clamp(3f, landBox, land)
         assertEquals(840f, rotAt3.x, 0.01f)
         assertEquals(540f, rotAt3.y, 0.01f)
 
-        // Without known imageSize, falls back to viewport bounds.
         assertEquals(Offset(540f, 1200f), Offset(5000f, 5000f).clamp(3f, portBox, null))
     }
 

@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Print RGB at points in an 8-bit non-interlaced PNG (adb screencap output).
-
-Usage: png-pixel.py <file.png> <x,y> [<x,y> ...]
-Prints one line per point: "x,y r g b". Also prints "size WxH" first.
-"""
 import struct
 import sys
 import zlib
@@ -51,6 +46,8 @@ def read(path):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 3:
+        sys.exit("usage: png-pixel.py <file.png> <x,y> [<x,y> ...]")
     w, h, bpp, rows = read(sys.argv[1])
     print(f"size {w}x{h}")
     for p in sys.argv[2:]:
