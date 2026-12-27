@@ -36,9 +36,7 @@ jobs:
 
       - uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platforms;android-37.2
-            ndk;29.0.14206865
+          packages: platforms;android-37.2 ndk;29.0.14206865
 
       - uses: gradle/actions/setup-gradle@v6
 
