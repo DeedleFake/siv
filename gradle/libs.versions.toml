@@ -6,13 +6,10 @@ junit = "4.13.2"
 robolectric = "4.18.1"
 activityCompose = "1.13.1"
 coil = "3.7.0"
-jxl-coder = "2.6.1"
 
 [libraries]
 coil-gif = { module = "io.coil-kt.coil3:coil-gif", version.ref = "coil" }
 coil-svg = { module = "io.coil-kt.coil3:coil-svg", version.ref = "coil" }
-jxl-coder = { group = "io.github.awxkee", name = "jxl-coder", version.ref = "jxl-coder" }
-jxl-coder-coil = { group = "io.github.awxkee", name = "jxl-coder-coil", version.ref = "jxl-coder" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 

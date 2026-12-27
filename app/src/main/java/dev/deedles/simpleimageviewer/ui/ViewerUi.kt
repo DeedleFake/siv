@@ -33,7 +33,7 @@ import androidx.compose.ui.util.lerp
 import coil3.ImageLoader
 import coil3.compose.*
 import coil3.request.crossfade
-import com.awxkee.jxlcoder.coil.AnimatedJxlDecoder
+import dev.deedles.simpleimageviewer.jxl.JxlCoilDecoder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.*
@@ -127,7 +127,7 @@ fun ZoomableAsyncImage(
     var loadError by remember(uri) { mutableStateOf(false) }
     var animJob by remember { mutableStateOf<Job?>(null) }
     val loader = remember {
-        ImageLoader.Builder(ctx).crossfade(180).components { add(AnimatedJxlDecoder.Factory()) }.build()
+        ImageLoader.Builder(ctx).crossfade(180).components { add(JxlCoilDecoder.Factory()) }.build()
     }
     LaunchedEffect(uri) { animJob?.cancel(); animJob = null; scale = 1f; offset = Offset.Zero }
 

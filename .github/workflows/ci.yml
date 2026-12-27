@@ -26,11 +26,22 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: jxl -> target
+
       - uses: android-actions/setup-android@v4
         with:
-          packages: platforms;android-37.2
+          packages: platforms;android-37.2 ndk;29.0.14206865
 
       - uses: gradle/actions/setup-gradle@v6
+
+      - name: Rust tests
+        run: cargo test --manifest-path jxl/Cargo.toml --locked
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
