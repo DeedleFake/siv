@@ -12,11 +12,11 @@ TLA+ with TLC (`tla2tools.jar` `v1.8.0`) was chosen because the critical risks a
 
 ## Coverage
 
-- `sync_commit`: `a7af7bd47def811b6493fcb511426996f5691247`
+- `sync_commit`: `c2b4729083a74991c60975e5a8a3a9c9039069a9`
 - Covered files and symbols:
   - `app/src/main/java/dev/deedles/simpleimageviewer/jxl/JxlNative.kt`: `JxlSession` (lines 62–133), `JxlSession.HandleState` (lines 94–106), `JxlSession.open` (lines 111–131).
   - `app/src/main/java/dev/deedles/simpleimageviewer/jxl/JxlCoilDecoder.kt`: `JxlCoilDecoder.decode` (lines 22–38).
-  - `jxl/src/lib.rs`: `Java_dev_deedles_simpleimageviewer_jxl_JxlNative_nativeOpen` (lines 867–904), `nativeNextFrame` (lines 907–941), `nativeClose` (lines 944–954).
+  - `jxl/src/lib.rs`: `Java_dev_deedles_simpleimageviewer_jxl_JxlNative_nativeOpen` (lines 884–921), `nativeNextFrame` (lines 924–958), `nativeClose` (lines 961–971).
 
 Move `sync_commit` forward only after confirming that `model/JxlSessionLifecycle.tla` still describes the code at the new commit (see `/maintain-formal-verification-skill`).
 
