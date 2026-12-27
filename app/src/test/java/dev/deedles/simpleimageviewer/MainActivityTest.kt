@@ -118,4 +118,32 @@ class MainActivityTest {
         mainCtrl.newIntent(Intent(ACTION_MAIN))
         assertEquals(pickedUri, state(mainCtrl.get()).value)
     }
+
+    @Test fun loadErrorShowsPrompt() {
+        rule.setContent { ImageViewerScreen(Uri.parse("file:///nonexistent/missing.png"), {}, { _, _ -> }) }
+        rule.waitUntil(timeoutMillis = 5_000) {
+            rule.onAllNodesWithText("Unable to load image", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithText("Unable to load image", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun systemBarsRehiddenOnResumeAndWindowFocus() {
+        val ctrl = Robolectric.buildActivity(MainActivity::class.java, Intent(ACTION_VIEW, Uri.parse("file:///a.png"))).setup()
+        val ic = ctrl.get().window.insetsController!!
+        val bars = android.view.WindowInsets.Type.systemBars()
+        assertEquals(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE, ic.systemBarsBehavior)
+
+        // Show bars and verify onResume re-applies transient swipe behavior & hides them.
+        ic.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_DEFAULT
+        ic.show(bars)
+        ctrl.pause().resume()
+        assertEquals(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE, ic.systemBarsBehavior)
+
+        // Losing focus does not re-apply; regaining focus does.
+        ic.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_DEFAULT
+        ctrl.get().onWindowFocusChanged(false)
+        assertEquals(android.view.WindowInsetsController.BEHAVIOR_DEFAULT, ic.systemBarsBehavior)
+        ctrl.get().onWindowFocusChanged(true)
+        assertEquals(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE, ic.systemBarsBehavior)
+    }
 }
