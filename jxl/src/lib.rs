@@ -845,13 +845,30 @@ impl JxlSession {
                 }
             }
             (None, CmsInputKind::Cmyk) => {
-                for (src, out) in self.scratch_f32.chunks_exact(4).zip(dst.chunks_exact_mut(4)) {
-                    // Fallback simple CMYK->RGB using JXL's 1-ink convention: R = C * K, etc.
-                    let k = src[3].clamp(0.0, 1.0);
-                    out[0] = f32_to_u8(src[0].clamp(0.0, 1.0) * k);
-                    out[1] = f32_to_u8(src[1].clamp(0.0, 1.0) * k);
-                    out[2] = f32_to_u8(src[2].clamp(0.0, 1.0) * k);
-                    out[3] = 255;
+                if has_alpha_extra {
+                    for ((src, &alpha), out) in self
+                        .scratch_f32
+                        .chunks_exact(4)
+                        .zip(self.scratch_alpha.iter())
+                        .zip(dst.chunks_exact_mut(4))
+                    {
+                        // Fallback simple CMYK->RGB using JXL's 1-ink convention: R = C * K, etc.
+                        let k = src[3].clamp(0.0, 1.0);
+                        let a = alpha.clamp(0.0, 1.0);
+                        out[0] = f32_to_u8(src[0].clamp(0.0, 1.0) * k * a);
+                        out[1] = f32_to_u8(src[1].clamp(0.0, 1.0) * k * a);
+                        out[2] = f32_to_u8(src[2].clamp(0.0, 1.0) * k * a);
+                        out[3] = f32_to_u8(a);
+                    }
+                } else {
+                    for (src, out) in self.scratch_f32.chunks_exact(4).zip(dst.chunks_exact_mut(4)) {
+                        // Fallback simple CMYK->RGB using JXL's 1-ink convention: R = C * K, etc.
+                        let k = src[3].clamp(0.0, 1.0);
+                        out[0] = f32_to_u8(src[0].clamp(0.0, 1.0) * k);
+                        out[1] = f32_to_u8(src[1].clamp(0.0, 1.0) * k);
+                        out[2] = f32_to_u8(src[2].clamp(0.0, 1.0) * k);
+                        out[3] = 255;
+                    }
                 }
             }
         }
@@ -1115,5 +1132,28 @@ mod tests {
         let second = s.decode_next_frame(&mut buf);
         assert!(second.is_err(), "expected clean error on retry, got {second:?}");
         assert!(s.at_end);
+    }
+
+    #[test]
+    fn cmyk_fallback_respects_alpha_extra_channel() {
+        let mut s = JxlSession::open(fixture("still_srgb.jxl")).unwrap();
+        let pixels = s.meta.width * s.meta.height;
+        s.scratch_f32.clear();
+        for _ in 0..pixels {
+            s.scratch_f32.extend_from_slice(&[1.0, 0.5, 0.25, 0.8]);
+        }
+        s.scratch_alpha.clear();
+        s.scratch_alpha.resize(pixels, 0.5);
+
+        let mut buf = vec![0u8; pixels * 4];
+        s.apply_cms_and_pack(&mut buf, None, CmsInputKind::Cmyk, true)
+            .unwrap();
+        // Straight RGB = (0.8, 0.4, 0.2), premultiplied by alpha = 0.5 -> (102, 51, 26, 128).
+        assert_eq!(pixel_rgba8(&buf, s.meta.width, 0, 0), [102, 51, 26, 128]);
+
+        s.apply_cms_and_pack(&mut buf, None, CmsInputKind::Cmyk, false)
+            .unwrap();
+        // Without alpha extra channel -> opaque (204, 102, 51, 255).
+        assert_eq!(pixel_rgba8(&buf, s.meta.width, 0, 0), [204, 102, 51, 255]);
     }
 }
